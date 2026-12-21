@@ -1,6 +1,8 @@
 package com.anonamit.emptyjar.ui
 
+import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.anonamit.emptyjar.data.AppDatabase
@@ -11,8 +13,13 @@ import com.anonamit.emptyjar.data.SettingsStore
 import com.anonamit.emptyjar.domain.JarStats
 import com.anonamit.emptyjar.domain.StatsCalculator
 import com.anonamit.emptyjar.notifications.ReminderScheduler
+import com.anonamit.emptyjar.sync.SyncManager
+import com.anonamit.emptyjar.sync.SyncUiState
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.common.api.ApiException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,6 +29,7 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = NoteRepository(AppDatabase.get(application).noteDao())
     private val settingsStore = SettingsStore(application)
+    private val syncManager = SyncManager.get(application)
 
     val currentYear: Int = LocalDate.now().year
 
@@ -42,42 +50,70 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
             StatsCalculator.compute(emptyList(), currentYear)
         )
 
+    /** Google Drive backup state for Settings + the home sync chip. */
+    val syncState: StateFlow<SyncUiState> = syncManager.state
+
+    init {
+        viewModelScope.launch { syncManager.loadPersistedState() }
+        // Seamless sync: refresh from Drive whenever the app opens signed in.
+        if (syncManager.state.value.isSignedIn) {
+            syncNow()
+        }
+    }
+
     fun addNote(text: String, mood: String?) {
         if (text.isBlank()) return
-        viewModelScope.launch { repository.addNote(text, mood) }
+        viewModelScope.launch {
+            repository.addNote(text, mood)
+            scheduleAutoSync()
+        }
     }
 
     fun updateNote(note: Note, text: String, mood: String?) {
         if (text.isBlank()) return
-        viewModelScope.launch { repository.updateNote(note, text, mood) }
+        viewModelScope.launch {
+            repository.updateNote(note, text, mood)
+            scheduleAutoSync()
+        }
     }
 
     fun deleteNote(note: Note) {
-        viewModelScope.launch { repository.deleteNote(note) }
+        viewModelScope.launch {
+            repository.deleteNote(note)
+            scheduleAutoSync()
+        }
     }
 
     suspend fun noteById(id: Long): Note? = repository.getById(id)
 
     fun setBreakDate(millis: Long) {
-        viewModelScope.launch { settingsStore.setBreakDate(millis) }
+        viewModelScope.launch {
+            settingsStore.setBreakDate(millis)
+            scheduleAutoSync()
+        }
     }
 
     fun setSealNotes(value: Boolean) {
-        viewModelScope.launch { settingsStore.setSealNotes(value) }
+        viewModelScope.launch {
+            settingsStore.setSealNotes(value)
+            scheduleAutoSync()
+        }
     }
 
     fun setReminder(enabled: Boolean, hour: Int, minute: Int) {
         viewModelScope.launch {
             settingsStore.setReminder(enabled, hour, minute)
-            val ctx = getApplication<Application>()
-            if (enabled) ReminderScheduler.schedule(ctx, hour, minute)
-            else ReminderScheduler.cancel(ctx)
+            applyReminder(enabled, hour, minute)
+            scheduleAutoSync()
         }
     }
 
     /** Marks this year's jar as broken open (also used by the test button). */
     fun breakJar() {
-        viewModelScope.launch { settingsStore.setOpenedYear(currentYear) }
+        viewModelScope.launch {
+            settingsStore.setOpenedYear(currentYear)
+            scheduleAutoSync()
+        }
     }
 
     /** Starts a fresh jar: next break date, jar sealed again. Notes are kept by year. */
@@ -85,6 +121,78 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsStore.setOpenedYear(0)
             settingsStore.setBreakDate(SettingsStore.defaultBreakDateMillis())
+            scheduleAutoSync()
         }
+    }
+
+    // --- Google Drive backup ---
+
+    fun signInIntent(): Intent = syncManager.signInIntent()
+
+    /** Handles the Google Sign-In activity result. */
+    fun onSignInResult(data: Intent?) {
+        try {
+            GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException::class.java)
+            syncManager.refreshAccountState()
+            // First sync merges Drive into local data (never wipes it),
+            // which is what restores everything on a new phone.
+            syncNow()
+        } catch (e: ApiException) {
+            syncManager.reportSignInError(
+                when (e.statusCode) {
+                    // DEVELOPER_ERROR: no OAuth client matches this build's
+                    // package + signing certificate yet.
+                    10 -> "Google Sign-In isn't configured for this build yet."
+                    // SIGN_IN_CANCELLED: user backed out; stay quiet.
+                    12501 -> null
+                    else -> "Sign-in didn't finish (code ${e.statusCode}). Please try again."
+                }
+            )
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            syncManager.syncNow()
+            refreshReminderFromSettings()
+        }
+    }
+
+    /** Restore from Drive: force a download + merge, ignoring the hash shortcut. */
+    fun restoreFromDrive() {
+        viewModelScope.launch {
+            syncManager.syncNow(force = true)
+            refreshReminderFromSettings()
+        }
+    }
+
+    fun signOut() {
+        syncManager.signOut()
+    }
+
+    fun consumePendingAuthIntent() {
+        syncManager.consumePendingAuthIntent()
+    }
+
+    /** After the Google recovery screen (e.g. re-consent) returns. */
+    fun onAuthRecoveryResult(resultCode: Int) {
+        if (resultCode == Activity.RESULT_OK) syncNow()
+    }
+
+    private fun scheduleAutoSync() {
+        SyncManager.scheduleAutoSync(getApplication())
+    }
+
+    private fun applyReminder(enabled: Boolean, hour: Int, minute: Int) {
+        val ctx = getApplication<Application>()
+        if (enabled) ReminderScheduler.schedule(ctx, hour, minute)
+        else ReminderScheduler.cancel(ctx)
+    }
+
+    /** Synced settings may have changed the reminder; re-apply them. */
+    private suspend fun refreshReminderFromSettings() {
+        val s = settingsStore.settings.first()
+        applyReminder(s.reminderEnabled, s.reminderHour, s.reminderMinute)
     }
 }
