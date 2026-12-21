@@ -26,3 +26,19 @@ fun formatShortDate(date: LocalDate): String = date.format(shortFormat)
 
 fun daysUntil(date: LocalDate): Long =
     ChronoUnit.DAYS.between(LocalDate.now(), date)
+
+private val syncTimeFormat: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
+
+/** Friendly "last synced" label: "just now", "5 min ago", or a date. */
+fun formatLastSync(epochMillis: Long): String {
+    val diffMs = System.currentTimeMillis() - epochMillis
+    val minutes = diffMs / 60_000
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 60 * 24 -> "${minutes / 60} hr ago"
+        else -> Instant.ofEpochMilli(epochMillis)
+            .atZone(ZoneId.systemDefault()).format(syncTimeFormat)
+    }
+}
