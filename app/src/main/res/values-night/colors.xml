@@ -1,0 +1,4 @@
+<resources>
+    <!-- Dark-mode window background matches the night ambient base. -->
+    <color name="window_background">#1A140E</color>
+</resources>
