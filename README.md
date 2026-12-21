@@ -1,66 +1,106 @@
-# EmptyJar
+<div align="center">
 
-I made an app for a simple idea. You know how some people keep a real jar at home? Every day they write one good thing that happened on a small paper slip and drop it in the jar. On New Year, they open the jar and read the whole year back.
+# 🫙 EmptyJar
 
-EmptyJar is that jar, on your phone.
+### One good thing a day. One jar a year. One unforgettable New Year.
 
-## How it works
+[![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Build](https://github.com/AnonAmit/EmptyJar/actions/workflows/android.yml/badge.svg)](https://github.com/AnonAmit/EmptyJar/actions/workflows/android.yml)
 
-1. Every day, the app asks you one question: **What good happened today?**
-2. You write it on a paper slip and drop it in the jar. Even a small thing counts. A good chai counts.
-3. The jar fills up slowly through the year. You can spin it, shake it, and watch your slips pile up.
-4. On January 1 (or any break day you choose), you break the jar. It cracks, it shatters, and your whole year spills out, slip by slip.
-5. Then you get your **Wrapped** — like Spotify Wrapped, but for your good days.
+**[Download the latest release](https://github.com/AnonAmit/EmptyJar/releases/latest)** · [Report a bug](https://github.com/AnonAmit/EmptyJar/issues) · [Request a feature](https://github.com/AnonAmit/EmptyJar/issues)
 
-## Features
-
-- **A real 3D jar** — drag to spin it, tap to shake it, watch slips fall in with a bounce. The glass, the paper, the pile — it feels like holding the jar.
-- **One slip a day** — write your good moment, pick a mood if you like, done in ten seconds.
-- **Seal mode** — hide your slips until break day, like the real jar. Or keep them readable. Your choice.
-- **Break the jar** — cracks spread, shards fly, and your year comes back one slip at a time.
-- **Wrapped recap** — total good moments, your longest streak, your best month, the words you kept using, how your year felt, and a random memory from the jar. Share it as a card.
-- **Daily reminder** — one gentle nudge in the evening. No spam.
-- **Export** — take your slips out as text or JSON any time.
-- **Private by design** — everything stays on your phone. No account, no cloud, no tracking.
-
-## Screenshots
-
-Coming soon. (Jar home, writing a slip, breaking the jar, and Wrapped.)
-
-## Build it yourself
-
-You need Android Studio and JDK 17.
-
-1. Clone the repo and open it in Android Studio.
-2. Let Gradle sync. If Android Studio asks about the Gradle wrapper, accept — or run `gradle wrapper` once from the project root.
-3. Run the `app` configuration on any device or emulator with Android 8.0 (API 26) or above.
-
-Or from the terminal:
-
-```bash
-./gradlew assembleDebug
-```
-
-The APK lands in `app/build/outputs/apk/debug/`.
-
-## Tech
-
-- Kotlin + Jetpack Compose (Material 3)
-- Room for slips, DataStore for settings
-- WorkManager for the daily reminder
-- The 3D jar is pure Compose Canvas — no game engine, just math and springs
-
-## Roadmap
-
-- Home-screen widget with today's question
-- Photos on slips
-- A jar for every year, kept side by side on a shelf
-- Hindi + Hinglish writing help for slips
-
-## License
-
-MIT. Do what you want with it, just keep the notice.
+</div>
 
 ---
 
-Made by Amit Sahani. Open source from India.
+## What is EmptyJar?
+
+EmptyJar is a digital version of a simple, beautiful ritual: the gratitude jar.
+
+Every day, you write **one small note about something good that happened** — a kind word, a good chai, a tiny win — and drop it into your jar. The jar fills up, slip by slip, all year long.
+
+On **January 1st, you break the jar open** and relive your entire year, one good moment at a time. Then EmptyJar builds your **Year Wrapped** — a Spotify-style recap of your year in good moments.
+
+> Even a small thing counts. A good chai counts.
+
+## ✨ Features
+
+| | |
+|---|---|
+| 🫙 **Interactive 3D jar** | Drag to spin it, tap to shake the slips, watch new notes drop in. The jar fills with real depth as your year grows. |
+| 📝 **Daily slips** | One good thing a day, with optional mood tags. Takes five seconds. |
+| 💥 **Break the jar** | A New Year ceremony: cracks spread, glass shatters, and your year reveals itself slip by slip. |
+| 🎁 **Year Wrapped** | Total moments, best month, longest streak, your most-written words, mood mix — plus a shareable recap card. |
+| ☁️ **Google Drive sync** | Backs up to your own Google Drive. New phone? Sign in and everything comes back. |
+| 🔔 **Gentle reminders** | A daily nudge: *"What good happened today?"* |
+| 🔒 **Private by design** | Notes live on your device. Drive backup uses a private app folder only EmptyJar can access. No ads, no tracking. |
+| 📤 **Export anytime** | Your slips, your data — export as text or JSON whenever you like. |
+
+## 📱 Screenshots
+
+| Jar | Add a slip | Break the jar | Wrapped |
+|---|---|---|---|
+| _coming soon_ | _coming soon_ | _coming soon_ | _coming soon_ |
+
+## ⬇️ Download
+
+Grab the latest signed APK from **[GitHub Releases](https://github.com/AnonAmit/EmptyJar/releases/latest)** and install it on any Android 8.0+ device.
+
+> Android may ask you to allow installs from your browser/files app the first time — that's normal for APK installs outside the Play Store.
+
+## 🛠️ Tech stack
+
+- **Kotlin** + **Jetpack Compose** (Material 3)
+- **Room** for local storage, **DataStore** for settings
+- **WorkManager** for reminders and background sync
+- **Google Sign-In** + **Drive REST API** (app-data scope) for backup & sync
+- Custom **Compose Canvas** rendering for the 3D jar — no game engine, pure math
+
+## 🏗️ Build from source
+
+```bash
+git clone https://github.com/AnonAmit/EmptyJar.git
+cd EmptyJar
+./gradlew assembleDebug
+```
+
+Or open the project in **Android Studio** (Ladybug or newer) and hit Run. Minimum SDK 26, target SDK 36.
+
+### Google Drive sync setup (optional)
+
+Drive sync needs a free OAuth client from Google Cloud Console:
+
+1. Create a project at [console.cloud.google.com](https://console.cloud.google.com)
+2. Enable the **Google Drive API**
+3. Configure the **OAuth consent screen** (External; add your email as a test user)
+4. Create an **Android OAuth client** with package `com.anonamit.emptyjar` and your signing key's SHA-1 fingerprint
+
+Without this, the app works fully offline — only the Drive sign-in will show a "not configured" message.
+
+## 🗺️ Roadmap
+
+- [ ] Play Store release
+- [ ] Home-screen widget (today's slip at a glance)
+- [ ] Photo slips
+- [ ] Multiple jars (work jar, family jar…)
+- [ ] Themes and jar skins
+- [ ] Year-over-year Wrapped comparison
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. If EmptyJar made your year a little brighter, a ⭐ on the repo means a lot.
+
+## 📄 License
+
+Released under the [MIT License](LICENSE) — free to use, learn from, and build on.
+
+---
+
+<div align="center">
+
+Made with ❤️ in India 🇮🇳 by [Amit Sahani](https://github.com/AnonAmit)
+
+</div>
