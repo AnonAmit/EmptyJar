@@ -23,8 +23,13 @@ data class BackupData(
  *   "version": 1, "exportedAt": <millis>, "deviceId": "<uuid>",
  *   "notes": [ {uuid, text, mood, createdAt, updatedAt, deletedAt, year} ],
  *   "settings": {breakDateMillis, sealNotes, reminderEnabled,
- *                reminderHour, reminderMinute, openedYear, updatedAt}
+ *                reminderHour, reminderMinute, openedYear, updatedAt,
+ *                hapticsEnabled, soundEnabled, reducedMotion, qualityMode}
  * }
+ *
+ * The last four settings keys are additive (v2.0.0): older backups
+ * without them decode with defaults, and older app versions ignore
+ * the unknown keys, so CURRENT_VERSION stays 1.
  *
  * Tombstones (deletedAt != null) are included so deletions propagate.
  */
@@ -54,6 +59,10 @@ object BackupCodec {
             .put("reminderMinute", settings.reminderMinute)
             .put("openedYear", settings.openedYear)
             .put("updatedAt", settings.updatedAt)
+            .put("hapticsEnabled", settings.hapticsEnabled)
+            .put("soundEnabled", settings.soundEnabled)
+            .put("reducedMotion", settings.reducedMotion)
+            .put("qualityMode", settings.qualityMode)
 
         return JSONObject()
             .put("version", CURRENT_VERSION)
@@ -101,7 +110,13 @@ object BackupCodec {
                 reminderHour = s.optInt("reminderHour", 21),
                 reminderMinute = s.optInt("reminderMinute", 0),
                 openedYear = s.optInt("openedYear", 0),
-                updatedAt = s.optLong("updatedAt", 0)
+                updatedAt = s.optLong("updatedAt", 0),
+                // Absent in pre-v2.0.0 backups: fall back to defaults.
+                hapticsEnabled = s.optBoolean("hapticsEnabled", true),
+                soundEnabled = s.optBoolean("soundEnabled", true),
+                reducedMotion = s.optBoolean("reducedMotion", false),
+                qualityMode = s.optString("qualityMode", "AUTO")
+                    .trim().uppercase().ifBlank { "AUTO" }
             )
 
             BackupData(
@@ -139,7 +154,11 @@ object BackupCodec {
                 .append(settings.reminderHour).append('|')
                 .append(settings.reminderMinute).append('|')
                 .append(settings.openedYear).append('|')
-                .append(settings.updatedAt)
+                .append(settings.updatedAt).append('|')
+                .append(settings.hapticsEnabled).append('|')
+                .append(settings.soundEnabled).append('|')
+                .append(settings.reducedMotion).append('|')
+                .append(settings.qualityMode)
         }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(canonical.toByteArray(Charsets.UTF_8))
