@@ -3,8 +3,12 @@ name: Android
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -28,10 +32,37 @@ jobs:
         run: gradle wrapper --gradle-version 8.13
 
       - name: Build debug APK
+        if: github.ref_type != 'tag'
         run: ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Upload debug APK
+        if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: EmptyJar-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Decode release keystore
+        if: github.ref_type == 'tag'
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/emptyjar-release.p12"
+
+      - name: Build release APK
+        if: github.ref_type == 'tag'
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/emptyjar-release.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      - name: Prepare release APK
+        if: github.ref_type == 'tag'
+        run: cp app/build/outputs/apk/release/app-release.apk "EmptyJar-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: EmptyJar ${{ github.ref_name }}
+          generate_release_notes: true
+          files: EmptyJar-${{ github.ref_name }}.apk
