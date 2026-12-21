@@ -1,5 +1,7 @@
 package com.anonamit.emptyjar.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,28 +14,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -46,52 +42,78 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.domain.JarStats
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.components.NoteCard
-import com.anonamit.emptyjar.ui.theme.Amber
-import com.anonamit.emptyjar.ui.theme.AmberSoft
-import com.anonamit.emptyjar.ui.theme.Cream
-import com.anonamit.emptyjar.ui.theme.Ink
+import com.anonamit.emptyjar.ui.glass.AmbientBackground
+import com.anonamit.emptyjar.ui.glass.GlassButton
+import com.anonamit.emptyjar.ui.glass.GlassCard
+import com.anonamit.emptyjar.ui.glass.GlassMotion
+import com.anonamit.emptyjar.ui.glass.GlassSpace
+import com.anonamit.emptyjar.ui.glass.GlassTopBar
+import com.anonamit.emptyjar.ui.glass.glassAccent
+import com.anonamit.emptyjar.ui.glass.glassEnter
+import com.anonamit.emptyjar.ui.glass.isGlassDark
+import com.anonamit.emptyjar.ui.theme.AmberGlow
 import com.anonamit.emptyjar.util.ShareUtils
 import com.anonamit.emptyjar.util.formatNoteDate
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Your Wrapped (Liquid Glass): the same seven stat cards, now as glass
+ * panels floating over the ambient scene with a warm light pooled
+ * inside each card. The share card bitmap rendering in
+ * [ShareUtils.shareWrappedCard] is untouched.
+ */
 @Composable
 fun WrappedScreen(
     viewModel: JarViewModel,
     onBack: () -> Unit
 ) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val reducedMotion = settings?.reducedMotion ?: false
     val context = LocalContext.current
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Your Wrapped") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        AmbientBackground(
+            modifier = Modifier.fillMaxSize(),
+            reducedMotion = reducedMotion
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp)
+                .statusBarsPadding()
+                .padding(horizontal = GlassSpace.screen)
         ) {
+            Spacer(Modifier.height(10.dp))
+            GlassTopBar(title = "Your Wrapped", onBack = onBack)
+
             if (stats.totalNotes == 0) {
-                Spacer(Modifier.height(40.dp))
-                Text(
-                    "Nothing to wrap yet.",
-                    style = MaterialTheme.typography.headlineMedium
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Drop a few slips in the jar first. Your Wrapped grows with every good day you write down.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.height(24.dp))
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassEnter(reducedMotion = reducedMotion)
+                ) {
+                    Column {
+                        Icon(
+                            Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(34.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Nothing to wrap yet.",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Drop a few slips in the jar first. Your Wrapped grows with every good day you write down.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 return@Column
             }
 
@@ -101,7 +123,7 @@ fun WrappedScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(vertical = 12.dp)
+                    .padding(vertical = 16.dp)
             ) { page ->
                 WrappedCard {
                     when (page) {
@@ -118,53 +140,67 @@ fun WrappedScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(7) { i ->
+                    val selected = pagerState.currentPage == i
+                    val dotWidth by animateDpAsState(
+                        targetValue = if (selected) 22.dp else 8.dp,
+                        animationSpec = GlassMotion.sheetSpring(),
+                        label = "wrappedDot"
+                    )
+                    val dotColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            glassAccent()
+                        } else {
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                        },
+                        animationSpec = GlassMotion.sheetSpring(),
+                        label = "wrappedDotColor"
+                    )
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 3.dp)
-                            .size(if (pagerState.currentPage == i) 10.dp else 7.dp)
-                            .background(
-                                color = if (pagerState.currentPage == i) Amber
-                                else MaterialTheme.colorScheme.outline,
-                                shape = CircleShape
-                            )
+                            .size(width = dotWidth, height = 8.dp)
+                            .background(color = dotColor, shape = CircleShape)
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Button(
+            Spacer(Modifier.height(18.dp))
+            GlassButton(
+                text = "Share your Wrapped",
+                icon = Icons.Filled.Share,
                 onClick = { ShareUtils.shareWrappedCard(context, stats) },
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth().height(54.dp)
-            ) {
-                Icon(Icons.Filled.Share, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Share your Wrapped")
-            }
-            Spacer(Modifier.height(20.dp))
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(GlassSpace.navClearance))
         }
     }
 }
 
 @Composable
 private fun WrappedCard(content: @Composable () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Cream),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp)
+    val dark = isGlassDark()
+    GlassCard(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 4.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        listOf(Cream, Color(0xFFFFEFC4), AmberSoft)
+                    Brush.radialGradient(
+                        colors = listOf(
+                            AmberGlow.copy(alpha = if (dark) 0.16f else 0.28f),
+                            Color.Transparent
+                        ),
+                        radius = 900f
                     )
                 )
-                .padding(24.dp),
+                .padding(26.dp),
             contentAlignment = Alignment.Center
         ) {
             content()
@@ -179,19 +215,23 @@ private fun CardText(
     body: String
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(16.dp))
         Text(
             big,
             style = MaterialTheme.typography.displaySmall,
-            color = Ink,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
         Text(
             body,
             style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
@@ -200,19 +240,23 @@ private fun CardText(
 @Composable
 private fun TitleCard(stats: JarStats) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("EMPTYJAR WRAPPED", style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(
+            "EMPTYJAR WRAPPED",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(20.dp))
         Text(
             "Your ${stats.year} in\ngood moments",
             style = MaterialTheme.typography.displaySmall,
-            color = Ink,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(20.dp))
         Text(
             "Swipe through the year you saved, one slip at a time.",
             style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
@@ -242,14 +286,22 @@ private fun StreakCard(stats: JarStats) {
 @Composable
 private fun BestMonthCard(stats: JarStats) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("YOUR BEST MONTH", style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(
+            "YOUR BEST MONTH",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(16.dp))
-        Text(stats.bestMonthName, style = MaterialTheme.typography.displaySmall, color = Ink)
+        Text(
+            stats.bestMonthName,
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             "${stats.bestMonthCount} slips landed in the jar that month.",
             style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(24.dp))
@@ -261,6 +313,8 @@ private fun BestMonthCard(stats: JarStats) {
 private fun MonthBars(counts: List<Int>) {
     val max = (counts.maxOrNull() ?: 1).coerceAtLeast(1)
     val labels = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
+    val accent = glassAccent()
+    val soft = accent.copy(alpha = 0.35f)
     Column {
         Canvas(
             modifier = Modifier.fillMaxWidth().height(120.dp)
@@ -269,10 +323,10 @@ private fun MonthBars(counts: List<Int>) {
             counts.forEachIndexed { i, count ->
                 val barH = (count.toFloat() / max) * size.height
                 drawRoundRect(
-                    color = if (count == max) Amber else AmberSoft,
+                    color = if (count == max) accent else soft,
                     topLeft = Offset(i * barW + barW * 0.18f, size.height - barH),
                     size = Size(barW * 0.64f, barH),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
+                    cornerRadius = CornerRadius(6f, 6f)
                 )
             }
         }
@@ -281,7 +335,7 @@ private fun MonthBars(counts: List<Int>) {
                 Text(
                     it,
                     style = MaterialTheme.typography.labelMedium,
-                    color = Ink,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
@@ -293,13 +347,17 @@ private fun MonthBars(counts: List<Int>) {
 @Composable
 private fun WordsCard(stats: JarStats) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("YOUR YEAR IN WORDS", style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(
+            "YOUR YEAR IN WORDS",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(20.dp))
         if (stats.topWords.isEmpty()) {
             Text(
                 "Write a little more and your favourite words will show up here.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Ink,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         } else {
@@ -309,7 +367,7 @@ private fun WordsCard(stats: JarStats) {
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontFamily = FontFamily.Serif
                     ),
-                    color = Ink
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(10.dp))
             }
@@ -317,7 +375,7 @@ private fun WordsCard(stats: JarStats) {
             Text(
                 "The words you kept coming back to.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Ink
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -326,13 +384,17 @@ private fun WordsCard(stats: JarStats) {
 @Composable
 private fun MoodCard(stats: JarStats) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("HOW THE YEAR FELT", style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(
+            "HOW THE YEAR FELT",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(20.dp))
         if (stats.moodCounts.isEmpty()) {
             Text(
                 "No moods picked yet. Tap an emoji next time you add a slip.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Ink,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         } else {
@@ -344,7 +406,7 @@ private fun MoodCard(stats: JarStats) {
                     Text(
                         "${count * 100 / total}%  ·  $count slips",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = Ink
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -354,7 +416,7 @@ private fun MoodCard(stats: JarStats) {
         Text(
             "Average slip: ${stats.averageWords} words. Short and sweet.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Ink
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -362,12 +424,16 @@ private fun MoodCard(stats: JarStats) {
 @Composable
 private fun MemoryLaneCard(stats: JarStats) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("MEMORY LANE", style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(
+            "MEMORY LANE",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
         Spacer(Modifier.height(16.dp))
         Text(
             "One slip, picked at random:",
             style = MaterialTheme.typography.bodyMedium,
-            color = Ink
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(16.dp))
         val memory = stats.memoryLane
@@ -377,7 +443,7 @@ private fun MemoryLaneCard(stats: JarStats) {
             Text(
                 "From ${formatNoteDate(memory.createdAt)}",
                 style = MaterialTheme.typography.labelMedium,
-                color = Ink
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         val first = stats.firstNote
@@ -386,7 +452,7 @@ private fun MemoryLaneCard(stats: JarStats) {
             Text(
                 "And the very first slip of the year:",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Ink
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(10.dp))
             NoteCard(note = first, sealed = false, tiltDegrees = 0.8f)
