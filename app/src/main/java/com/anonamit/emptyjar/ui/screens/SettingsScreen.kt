@@ -11,13 +11,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +39,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,8 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.util.ShareUtils
+import com.anonamit.emptyjar.util.formatLastSync
 import com.anonamit.emptyjar.util.formatNoteDate
 import com.anonamit.emptyjar.util.formatShortDate
 import java.time.ZoneId
@@ -58,6 +66,7 @@ fun SettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var showDatePicker by remember { mutableStateOf(false) }
@@ -67,6 +76,21 @@ fun SettingsScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* result handled silently; reminder still schedules */ }
+
+    val signInLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result -> viewModel.onSignInResult(result.data) }
+
+    val authRecoveryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result -> viewModel.onAuthRecoveryResult(result.resultCode) }
+
+    // Google occasionally needs the user to re-approve access mid-sync.
+    LaunchedEffect(syncState.pendingAuthIntent) {
+        val intent = syncState.pendingAuthIntent ?: return@LaunchedEffect
+        viewModel.consumePendingAuthIntent()
+        authRecoveryLauncher.launch(intent)
+    }
 
     Scaffold(
         topBar = {
@@ -117,6 +141,16 @@ fun SettingsScreen(
                 body = "Slips stay hidden until you break the jar, like the real thing.",
                 checked = s.sealNotes,
                 onCheckedChange = { viewModel.setSealNotes(it) }
+            )
+
+            Spacer(Modifier.height(28.dp))
+            SectionTitle("Google Drive backup")
+            DriveBackupCard(
+                syncState = syncState,
+                onSignIn = { signInLauncher.launch(viewModel.signInIntent()) },
+                onSyncNow = { viewModel.syncNow() },
+                onRestore = { viewModel.restoreFromDrive() },
+                onSignOut = { viewModel.signOut() }
             )
 
             Spacer(Modifier.height(28.dp))
@@ -303,6 +337,128 @@ fun SettingsScreen(
                 TextButton(onClick = { confirmNewJar = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun DriveBackupCard(
+    syncState: SyncUiState,
+    onSignIn: () -> Unit,
+    onSyncNow: () -> Unit,
+    onRestore: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            if (!syncState.isSignedIn) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.CloudDone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.padding(horizontal = 4.dp))
+                    Text(
+                        "Your jar, safe in your Drive",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Your slips back up to your own Google Drive. " +
+                        "New phone? Sign in and everything comes back.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val signInError = syncState.errorMessage
+                if (signInError != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        signInError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onSignIn,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Sign in with Google")
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.CloudDone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.padding(horizontal = 4.dp))
+                    Text(
+                        syncState.signedInEmail ?: "",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                val statusText = when (syncState.phase) {
+                    SyncUiState.Phase.Syncing -> "Syncing…"
+                    SyncUiState.Phase.NeedsAuth ->
+                        syncState.errorMessage ?: "Google needs your OK to finish syncing."
+                    SyncUiState.Phase.Error ->
+                        syncState.errorMessage ?: "Sync didn't finish."
+                    else -> syncState.lastSyncAt?.let { "Last synced ${formatLastSync(it)}" }
+                        ?: "Not synced yet"
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (syncState.phase == SyncUiState.Phase.Syncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                    Text(
+                        statusText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (syncState.phase == SyncUiState.Phase.Error)
+                            MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onSyncNow,
+                    enabled = syncState.phase != SyncUiState.Phase.Syncing,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Sync now")
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onRestore,
+                    enabled = syncState.phase != SyncUiState.Phase.Syncing,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Restore from Drive")
+                }
+                TextButton(
+                    onClick = onSignOut,
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Sign out")
+                }
+            }
+        }
     }
 }
 

@@ -17,8 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -33,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.components.Jar3D
 import com.anonamit.emptyjar.util.daysUntil
@@ -53,6 +57,7 @@ fun JarHomeScreen(
     val yearNotes by viewModel.yearNotes.collectAsStateWithLifecycle()
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val syncState by viewModel.syncState.collectAsStateWithLifecycle()
 
     val today = LocalDate.now()
     val notedToday = yearNotes.any {
@@ -124,6 +129,34 @@ fun JarHomeScreen(
                             }
                         )
                     }
+                )
+            }
+
+            if (syncState.isSignedIn) {
+                Spacer(Modifier.height(8.dp))
+                val (syncIcon, syncLabel) = when {
+                    syncState.phase == SyncUiState.Phase.Syncing ->
+                        Icons.Filled.Sync to "Syncing…"
+                    syncState.offline ->
+                        Icons.Filled.CloudOff to "Offline — will sync later"
+                    syncState.phase == SyncUiState.Phase.NeedsAuth ->
+                        Icons.Filled.CloudOff to "Drive needs your OK"
+                    syncState.phase == SyncUiState.Phase.Error ->
+                        Icons.Filled.CloudOff to "Sync issue"
+                    syncState.lastSyncAt != null ->
+                        Icons.Filled.CloudDone to "Synced ✓"
+                    else -> Icons.Filled.Sync to "Not synced yet"
+                }
+                AssistChip(
+                    onClick = onOpenSettings,
+                    leadingIcon = {
+                        Icon(
+                            syncIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text(syncLabel) }
                 )
             }
 
