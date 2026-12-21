@@ -5,11 +5,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore(name = "emptyjar_settings")
 
@@ -22,7 +25,13 @@ data class JarSettings(
     val reminderHour: Int,
     val reminderMinute: Int,
     /** The jar year that has been broken open (0 = none). */
-    val openedYear: Int
+    val openedYear: Int,
+    /**
+     * Epoch millis of the last settings change. Drive sync is
+     * last-write-wins on this value; 0 means "never changed on this
+     * device", so a fresh install adopts the synced settings.
+     */
+    val updatedAt: Long = 0
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -38,6 +47,13 @@ class SettingsStore(private val context: Context) {
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         val OPENED_YEAR = intPreferencesKey("opened_year")
+        val SETTINGS_UPDATED_AT = longPreferencesKey("settings_updated_at")
+
+        // Drive sync metadata (not part of JarSettings itself).
+        val DEVICE_ID = stringPreferencesKey("sync_device_id")
+        val LAST_SYNC_AT = longPreferencesKey("sync_last_sync_at")
+        val LAST_SYNCED_HASH = stringPreferencesKey("sync_last_synced_hash")
+        val DRIVE_FILE_ID = stringPreferencesKey("sync_drive_file_id")
     }
 
     val settings: Flow<JarSettings> = context.dataStore.data.map { prefs ->
@@ -47,25 +63,81 @@ class SettingsStore(private val context: Context) {
             reminderEnabled = prefs[Keys.REMINDER_ENABLED] ?: true,
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 21,
             reminderMinute = prefs[Keys.REMINDER_MINUTE] ?: 0,
-            openedYear = prefs[Keys.OPENED_YEAR] ?: 0
+            openedYear = prefs[Keys.OPENED_YEAR] ?: 0,
+            updatedAt = prefs[Keys.SETTINGS_UPDATED_AT] ?: 0
         )
     }
 
+    suspend fun currentSettings(): JarSettings = settings.first()
+
     suspend fun setBreakDate(millis: Long) =
-        context.dataStore.edit { it[Keys.BREAK_DATE] = millis }
+        context.dataStore.edit {
+            it[Keys.BREAK_DATE] = millis
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
 
     suspend fun setSealNotes(value: Boolean) =
-        context.dataStore.edit { it[Keys.SEAL] = value }
+        context.dataStore.edit {
+            it[Keys.SEAL] = value
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
 
     suspend fun setReminder(enabled: Boolean, hour: Int, minute: Int) =
         context.dataStore.edit {
             it[Keys.REMINDER_ENABLED] = enabled
             it[Keys.REMINDER_HOUR] = hour
             it[Keys.REMINDER_MINUTE] = minute
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
         }
 
     suspend fun setOpenedYear(year: Int) =
-        context.dataStore.edit { it[Keys.OPENED_YEAR] = year }
+        context.dataStore.edit {
+            it[Keys.OPENED_YEAR] = year
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
+
+    /**
+     * Applies settings that won the sync merge. Keeps the remote
+     * [JarSettings.updatedAt] so the same settings don't bounce back and
+     * forth between devices.
+     */
+    suspend fun applyRemoteSettings(remote: JarSettings) =
+        context.dataStore.edit {
+            it[Keys.BREAK_DATE] = remote.breakDateMillis
+            it[Keys.SEAL] = remote.sealNotes
+            it[Keys.REMINDER_ENABLED] = remote.reminderEnabled
+            it[Keys.REMINDER_HOUR] = remote.reminderHour
+            it[Keys.REMINDER_MINUTE] = remote.reminderMinute
+            it[Keys.OPENED_YEAR] = remote.openedYear
+            it[Keys.SETTINGS_UPDATED_AT] = remote.updatedAt
+        }
+
+    // --- Drive sync metadata ---
+
+    /** Stable per-install id, written into every backup. */
+    suspend fun deviceId(): String {
+        val existing = context.dataStore.data.first()[Keys.DEVICE_ID]
+        if (existing != null) return existing
+        val created = UUID.randomUUID().toString()
+        context.dataStore.edit { it[Keys.DEVICE_ID] = created }
+        return created
+    }
+
+    suspend fun lastSyncAt(): Long? =
+        context.dataStore.data.first()[Keys.LAST_SYNC_AT]
+
+    suspend fun lastSyncedHash(): String? =
+        context.dataStore.data.first()[Keys.LAST_SYNCED_HASH]
+
+    suspend fun driveFileId(): String? =
+        context.dataStore.data.first()[Keys.DRIVE_FILE_ID]
+
+    suspend fun recordSyncSuccess(hash: String, fileId: String?, at: Long) =
+        context.dataStore.edit {
+            it[Keys.LAST_SYNCED_HASH] = hash
+            it[Keys.LAST_SYNC_AT] = at
+            if (fileId != null) it[Keys.DRIVE_FILE_ID] = fileId
+        }
 
     companion object {
         fun defaultBreakDateMillis(): Long {
