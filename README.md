@@ -30,9 +30,12 @@ On **January 1st, you break the jar open** and relive your entire year, one good
 
 | | |
 |---|---|
-| 🫙 **Interactive 3D jar** | Drag to spin it, tap to shake the slips, watch new notes drop in. The jar fills with real depth as your year grows. |
+| 🫙 **Photorealistic 3D jar** | Real glass rendered with Filament PBR — refraction, reflections, cinematic lighting. Drag to orbit with momentum, pinch to zoom, tap the lid to open it. |
+| 🧲 **Real paper physics** | Every slip is a physical object: tilt your phone and they slide, shake it and they shuffle, tap one and it rises out and unfolds into your note. |
 | 📝 **Daily slips** | One good thing a day, with optional mood tags. Takes five seconds. |
 | 💥 **Break the jar** | A New Year ceremony: cracks spread, glass shatters, and your year reveals itself slip by slip. |
+| ✨ **Liquid Glass design** | Translucent glass surfaces, specular edges, floating navigation, spring motion everywhere — light and dark. |
+| 🔊 **Haptics & sound** | Tactile ticks as slips collide, paper rustles, glass taps, lid clicks — synthesized, subtle, toggleable. |
 | 🎁 **Year Wrapped** | Total moments, best month, longest streak, your most-written words, mood mix — plus a shareable recap card. |
 | ☁️ **Google Drive sync** | Backs up to your own Google Drive. New phone? Sign in and everything comes back. |
 | 🔔 **Gentle reminders** | A daily nudge: *"What good happened today?"* |
@@ -54,10 +57,12 @@ Grab the latest signed APK from **[GitHub Releases](https://github.com/AnonAmit/
 ## 🛠️ Tech stack
 
 - **Kotlin** + **Jetpack Compose** (Material 3)
+- **Filament** PBR rendering via **SceneView** — procedural jar mesh, runtime glass materials, IBL lighting
+- Custom **rigid-body physics** for paper slips (120 Hz substeps, sleeping, device-tilt gravity)
 - **Room** for local storage, **DataStore** for settings
 - **WorkManager** for reminders and background sync
 - **Google Sign-In** + **Drive REST API** (app-data scope) for backup & sync
-- Custom **Compose Canvas** rendering for the 3D jar — no game engine, pure math
+- Procedurally synthesized sound design (pure-Python synthesis, no audio assets)
 
 ## 🏗️ Build from source
 
