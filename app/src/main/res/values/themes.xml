@@ -1,6 +1,13 @@
 <resources>
+    <!-- Liquid Glass: edge-to-edge with transparent system bars so the
+         ambient light scene runs under the status and navigation bars.
+         The cream window background matches the light ambient base to
+         avoid a flash on cold start. -->
     <style name="Theme.EmptyJar" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>
