@@ -31,7 +31,15 @@ data class JarSettings(
      * last-write-wins on this value; 0 means "never changed on this
      * device", so a fresh install adopts the synced settings.
      */
-    val updatedAt: Long = 0
+    val updatedAt: Long = 0,
+    /** Haptic feedback for jar collisions, lid, and extraction. */
+    val hapticsEnabled: Boolean = true,
+    /** Synthesized jar sounds (rustle, thud, lid, unfold, …). */
+    val soundEnabled: Boolean = true,
+    /** Calms jar motion/animation for motion-sensitive users. */
+    val reducedMotion: Boolean = false,
+    /** Render quality mode name: AUTO, HIGH, BALANCED, or LITE. */
+    val qualityMode: String = "AUTO"
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -48,6 +56,10 @@ class SettingsStore(private val context: Context) {
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         val OPENED_YEAR = intPreferencesKey("opened_year")
         val SETTINGS_UPDATED_AT = longPreferencesKey("settings_updated_at")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val QUALITY_MODE = stringPreferencesKey("quality_mode")
 
         // Drive sync metadata (not part of JarSettings itself).
         val DEVICE_ID = stringPreferencesKey("sync_device_id")
@@ -64,7 +76,11 @@ class SettingsStore(private val context: Context) {
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 21,
             reminderMinute = prefs[Keys.REMINDER_MINUTE] ?: 0,
             openedYear = prefs[Keys.OPENED_YEAR] ?: 0,
-            updatedAt = prefs[Keys.SETTINGS_UPDATED_AT] ?: 0
+            updatedAt = prefs[Keys.SETTINGS_UPDATED_AT] ?: 0,
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
+            reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            qualityMode = prefs[Keys.QUALITY_MODE] ?: "AUTO"
         )
     }
 
@@ -96,6 +112,31 @@ class SettingsStore(private val context: Context) {
             it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
         }
 
+    suspend fun setHapticsEnabled(value: Boolean) =
+        context.dataStore.edit {
+            it[Keys.HAPTICS_ENABLED] = value
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
+
+    suspend fun setSoundEnabled(value: Boolean) =
+        context.dataStore.edit {
+            it[Keys.SOUND_ENABLED] = value
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
+
+    suspend fun setReducedMotion(value: Boolean) =
+        context.dataStore.edit {
+            it[Keys.REDUCED_MOTION] = value
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
+
+    /** [mode] is a quality mode name (AUTO/HIGH/BALANCED/LITE); stored normalised. */
+    suspend fun setQualityMode(mode: String) =
+        context.dataStore.edit {
+            it[Keys.QUALITY_MODE] = mode.trim().uppercase().ifBlank { "AUTO" }
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
+        }
+
     /**
      * Applies settings that won the sync merge. Keeps the remote
      * [JarSettings.updatedAt] so the same settings don't bounce back and
@@ -110,6 +151,10 @@ class SettingsStore(private val context: Context) {
             it[Keys.REMINDER_MINUTE] = remote.reminderMinute
             it[Keys.OPENED_YEAR] = remote.openedYear
             it[Keys.SETTINGS_UPDATED_AT] = remote.updatedAt
+            it[Keys.HAPTICS_ENABLED] = remote.hapticsEnabled
+            it[Keys.SOUND_ENABLED] = remote.soundEnabled
+            it[Keys.REDUCED_MOTION] = remote.reducedMotion
+            it[Keys.QUALITY_MODE] = remote.qualityMode
         }
 
     // --- Drive sync metadata ---
