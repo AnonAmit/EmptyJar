@@ -100,6 +100,35 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setHapticsEnabled(value: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setHapticsEnabled(value)
+            scheduleAutoSync()
+        }
+    }
+
+    fun setSoundEnabled(value: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setSoundEnabled(value)
+            scheduleAutoSync()
+        }
+    }
+
+    fun setReducedMotion(value: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setReducedMotion(value)
+            scheduleAutoSync()
+        }
+    }
+
+    /** [mode] is a quality mode name: AUTO, HIGH, BALANCED, or LITE. */
+    fun setQualityMode(mode: String) {
+        viewModelScope.launch {
+            settingsStore.setQualityMode(mode)
+            scheduleAutoSync()
+        }
+    }
+
     fun setReminder(enabled: Boolean, hour: Int, minute: Int) {
         viewModelScope.launch {
             settingsStore.setReminder(enabled, hour, minute)
