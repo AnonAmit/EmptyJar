@@ -5,7 +5,7 @@
 ### One good thing a day. One jar a year. One unforgettable New Year.
 
 [![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Build](https://github.com/AnonAmit/EmptyJar/actions/workflows/android.yml/badge.svg)](https://github.com/AnonAmit/EmptyJar/actions/workflows/android.yml)
@@ -34,9 +34,9 @@ On **January 1st, you break the jar open** and relive your entire year, one good
 | 🧲 **Real paper physics** | Every slip is a physical object: tilt your phone and they slide, shake it and they shuffle, tap one and it rises out and unfolds into your note. |
 | 📝 **Daily slips** | One good thing a day, with optional mood tags. Takes five seconds. |
 | 💥 **Break the jar** | A New Year ceremony: cracks spread, glass shatters, and your year reveals itself slip by slip. |
-| ✨ **Liquid Glass design** | Translucent glass surfaces, specular edges, floating navigation, spring motion everywhere — light and dark. |
+| ✨ **Liquid Glass design** | Neutral porcelain/graphite palette, glass reserved for the floating dock and controls, spring motion everywhere — system, light and dark. |
 | 🔊 **Haptics & sound** | Tactile ticks as slips collide, paper rustles, glass taps, lid clicks — synthesized, subtle, toggleable. |
-| 🎁 **Year Wrapped** | Total moments, best month, longest streak, your most-written words, mood mix — plus a shareable recap card. |
+| 🎁 **Year Wrapped** | A cinematic story recap: total moments, monthly rhythm, longest streak, most-written words, mood mix — plus a shareable recap card. |
 | ☁️ **Google Drive sync** | Backs up to your own Google Drive. New phone? Sign in and everything comes back. |
 | 🔔 **Gentle reminders** | A daily nudge: *"What good happened today?"* |
 | 🔒 **Private by design** | Notes live on your device. Drive backup uses a private app folder only EmptyJar can access. No ads, no tracking. |
