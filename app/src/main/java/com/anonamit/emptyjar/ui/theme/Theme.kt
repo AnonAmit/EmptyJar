@@ -1,5 +1,6 @@
 package com.anonamit.emptyjar.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -8,206 +9,230 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * EmptyJar Liquid Glass theme.
+ * EmptyJar v3 theme: cool neutral studio, ice-blue accent, system sans
+ * for all UI type. The editorial serif lives in [MemoryTextStyle] and
+ * is used only for the words of a memory.
  *
- * Display type is a warm serif (the paper-slip voice); body type is a clean
- * sans. Colour schemes stay warm cream/amber in light mode and deep warm
- * charcoal in dark mode so glass surfaces read as lit from within.
- * Shapes favour large radii (28dp+) to match the glass system.
+ * Appearance is user-selectable (System / Light / Dark) and persisted
+ * in SettingsStore as `appearanceMode`; MainActivity resolves it to
+ * [darkTheme] here. Status/navigation bar icon contrast follows the
+ * resolved theme, not just the system setting.
  */
 
 private val LightColors = lightColorScheme(
-    primary = AmberDark,
+    primary = AccentLight,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFE3B3),
-    onPrimaryContainer = InkDeep,
-    secondary = SageDark,
+    primaryContainer = AccentContainerLight,
+    onPrimaryContainer = OnAccentContainerLight,
+    secondary = TextSecondaryLight,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2EFD2),
-    onSecondaryContainer = Color(0xFF2E4416),
-    tertiary = CoralDark,
+    secondaryContainer = SurfaceMutedLight,
+    onSecondaryContainer = TextLight,
+    tertiary = AccentLight,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDCD2),
-    onTertiaryContainer = Color(0xFF5C1A0D),
-    error = Color(0xFFB3261E),
+    tertiaryContainer = AccentContainerLight,
+    onTertiaryContainer = OnAccentContainerLight,
+    error = ErrorLight,
     onError = Color.White,
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF410E0B),
-    background = Cream,
-    onBackground = Ink,
-    surface = Paper,
-    onSurface = Ink,
-    surfaceVariant = PaperWarm,
-    onSurfaceVariant = InkSoft,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Paper,
-    surfaceContainer = Color(0xFFFFF6E0),
-    surfaceContainerHigh = Color(0xFFFFEFCC),
-    surfaceContainerHighest = Color(0xFFFFE7B8),
-    outline = Color(0xFFC9AE85),
-    outlineVariant = Color(0xFFE6D3AE),
-    scrim = Ink,
-    inverseSurface = Ink,
-    inverseOnSurface = Cream,
-    inversePrimary = AmberSoft
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = ErrorLight,
+    background = BgLight,
+    onBackground = TextLight,
+    surface = SurfaceLight,
+    onSurface = TextLight,
+    surfaceVariant = SurfaceMutedLight,
+    onSurfaceVariant = TextSecondaryLight,
+    surfaceContainerLowest = SurfaceLight,
+    surfaceContainerLow = SurfaceLight,
+    surfaceContainer = SurfaceMutedLight,
+    surfaceContainerHigh = SurfaceMutedLight,
+    surfaceContainerHighest = Color(0xFFE2E2E8),
+    outline = TextTertiaryLight,
+    outlineVariant = SeparatorLight,
+    scrim = Color.Black,
+    inverseSurface = TextLight,
+    inverseOnSurface = BgLight,
+    inversePrimary = AccentDark
 )
 
 private val DarkColors = darkColorScheme(
-    primary = NightAmber,
-    onPrimary = InkDeep,
-    primaryContainer = Color(0xFF5A3E14),
-    onPrimaryContainer = Color(0xFFFFE3B3),
-    secondary = Color(0xFFB7D98A),
-    onSecondary = Color(0xFF24350E),
-    secondaryContainer = Color(0xFF3A4D20),
-    onSecondaryContainer = Color(0xFFE2EFD2),
-    tertiary = Color(0xFFFFAB91),
-    onTertiary = Color(0xFF5C1A0D),
-    tertiaryContainer = Color(0xFF7A2E1B),
-    onTertiaryContainer = Color(0xFFFFDCD2),
-    error = Color(0xFFFFB4A8),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFF9DEDC),
-    background = NightBg,
-    onBackground = NightInk,
-    surface = NightSurface,
-    onSurface = NightInk,
-    surfaceVariant = NightCard,
-    onSurfaceVariant = NightInkSoft,
-    surfaceContainerLowest = NightBgDeep,
-    surfaceContainerLow = NightSurface,
-    surfaceContainer = Color(0xFF2E2318),
-    surfaceContainerHigh = Color(0xFF382B1D),
-    surfaceContainerHighest = Color(0xFF433322),
-    outline = Color(0xFF6B543C),
-    outlineVariant = Color(0xFF4A3826),
+    primary = AccentDark,
+    onPrimary = Color.White,
+    primaryContainer = AccentContainerDark,
+    onPrimaryContainer = OnAccentContainerDark,
+    secondary = TextSecondaryDark,
+    onSecondary = BgDark,
+    secondaryContainer = SurfaceMutedDark,
+    onSecondaryContainer = TextDark,
+    tertiary = AccentDark,
+    onTertiary = Color.White,
+    tertiaryContainer = AccentContainerDark,
+    onTertiaryContainer = OnAccentContainerDark,
+    error = ErrorDark,
+    onError = Color.White,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = ErrorDark,
+    background = BgDark,
+    onBackground = TextDark,
+    surface = SurfaceDark,
+    onSurface = TextDark,
+    surfaceVariant = SurfaceMutedDark,
+    onSurfaceVariant = TextSecondaryDark,
+    surfaceContainerLowest = BgDark,
+    surfaceContainerLow = SurfaceDark,
+    surfaceContainer = SurfaceMutedDark,
+    surfaceContainerHigh = Color(0xFF2A2A2E),
+    surfaceContainerHighest = Color(0xFF333338),
+    outline = TextTertiaryDark,
+    outlineVariant = SeparatorDark,
     scrim = Color.Black,
-    inverseSurface = NightInk,
-    inverseOnSurface = NightBg,
-    inversePrimary = AmberDark
+    inverseSurface = TextDark,
+    inverseOnSurface = BgDark,
+    inversePrimary = AccentLight
 )
 
+/**
+ * System sans throughout. Scale follows a large-title hierarchy:
+ * display = screen large title, headline = section/prompt,
+ * title = row titles, body = reading text, label = controls/captions.
+ */
 private val AppTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
-        fontSize = 44.sp,
-        lineHeight = 50.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 36.sp,
-        lineHeight = 42.sp,
+        fontSize = 34.sp,
+        lineHeight = 41.sp,
         letterSpacing = (-0.4).sp
     ),
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.Serif,
+    displayMedium = TextStyle(
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.3).sp
     ),
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+    displaySmall = TextStyle(
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
-        fontSize = 29.sp,
-        lineHeight = 35.sp
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 25.sp,
-        lineHeight = 31.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 21.sp,
-        lineHeight = 27.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp
     ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 23.sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 23.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 22.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 19.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp
+        lineHeight = 23.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
+        fontSize = 13.sp,
+        lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.2.sp
+        fontSize = 15.sp,
+        lineHeight = 20.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.3.sp
+        fontSize = 13.sp,
+        lineHeight = 17.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.4.sp
+        lineHeight = 14.sp
     )
 )
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
-    small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(24.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp)
+    extraSmall = RoundedCornerShape(EJRadius.xs),
+    small = RoundedCornerShape(EJRadius.sm),
+    medium = RoundedCornerShape(EJRadius.md),
+    large = RoundedCornerShape(EJRadius.lg),
+    extraLarge = RoundedCornerShape(EJRadius.xl)
 )
+
+/** Appearance preference values persisted in SettingsStore. */
+object AppearanceMode {
+    const val SYSTEM = "SYSTEM"
+    const val LIGHT = "LIGHT"
+    const val DARK = "DARK"
+}
 
 @Composable
 fun EmptyJarTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    // Keep system-bar icons readable when the user forces light/dark
+    // against the system setting.
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val controller = WindowInsetsControllerCompat(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = AppTypography,

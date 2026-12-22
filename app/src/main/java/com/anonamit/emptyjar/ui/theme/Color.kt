@@ -2,49 +2,96 @@ package com.anonamit.emptyjar.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Warm paper & glass palette — EmptyJar Liquid Glass (v2.0.0)
-// Original v1 names are preserved; new tokens extend the system.
+/**
+ * EmptyJar v3.0.0 palette — cool neutral studio, ice-blue accent.
+ *
+ * Fixed contract (shared with the jar renderer, whose scene background
+ * matches [BgLight] / [BgDark] exactly):
+ * - Light: bg #F5F5F7, surface #FFFFFF, text #1D1D1F, secondary #6E6E73,
+ *   accent #007AFF.
+ * - Dark: bg #0B0B0D, surface #171719, text #F5F5F7, secondary #A1A1AA,
+ *   accent #0A84FF.
+ *
+ * No orange, yellow, or amber anywhere in the UI. The only warm surface
+ * left is the paper slip itself (ivory in light mode, soft charcoal
+ * stock in dark mode) — paper is content, not chrome.
+ */
 
-val Cream = Color(0xFFFFF8E7)
-val Paper = Color(0xFFFFFDF5)
-val PaperWarm = Color(0xFFFFF1D6)
-val Amber = Color(0xFFE08A00)
-val AmberDeep = Color(0xFFB7791F)
-val AmberSoft = Color(0xFFFFD98A)
-val Ink = Color(0xFF3E2C1A)
-val InkSoft = Color(0xFF7A6552)
-val Sage = Color(0xFF7CB342)
-val Coral = Color(0xFFE05B4B)
+// --- Light ---
+val BgLight = Color(0xFFF5F5F7)
+val SurfaceLight = Color(0xFFFFFFFF)
+/** Muted fill: search fields, segmented tracks, icon tiles. */
+val SurfaceMutedLight = Color(0xFFECECF0)
+val TextLight = Color(0xFF1D1D1F)
+val TextSecondaryLight = Color(0xFF6E6E73)
+val TextTertiaryLight = Color(0xFFAEAEB2)
+val SeparatorLight = Color(0xFFD9D9DE)
+val AccentLight = Color(0xFF007AFF)
+val AccentContainerLight = Color(0xFFE3EFFF)
+val OnAccentContainerLight = Color(0xFF0040A0)
+val ErrorLight = Color(0xFFD70015)
+val ErrorContainerLight = Color(0xFFFCE8E9)
 
-val NightBg = Color(0xFF1A140E)
-val NightSurface = Color(0xFF2A2018)
-val NightCard = Color(0xFF33271B)
-val NightInk = Color(0xFFF3E7D3)
-val NightInkSoft = Color(0xFFC9B299)
+// --- Dark ---
+val BgDark = Color(0xFF0B0B0D)
+val SurfaceDark = Color(0xFF171719)
+val SurfaceMutedDark = Color(0xFF232327)
+val TextDark = Color(0xFFF5F5F7)
+val TextSecondaryDark = Color(0xFFA1A1AA)
+val TextTertiaryDark = Color(0xFF636366)
+val SeparatorDark = Color(0xFF2C2C30)
+val AccentDark = Color(0xFF0A84FF)
+val AccentContainerDark = Color(0xFF0A2A4D)
+val OnAccentContainerDark = Color(0xFFB9D9FF)
+val ErrorDark = Color(0xFFFF453A)
+val ErrorContainerDark = Color(0xFF3D1410)
 
-// --- Liquid Glass additions ---
+// --- Paper (memory slips only) ---
+/** Ivory writing paper on the neutral background. */
+val PaperLight = Color(0xFFFDFCF7)
+val PaperInkLight = Color(0xFF1D1D1F)
+val PaperLineLight = Color(0xFFE7E5DC)
+val PaperEdgeLight = Color(0xFFE3E1D8)
 
-/** Deep amber for primary actions; white text on this clears 4.5:1. */
-val AmberDark = Color(0xFF9A6200)
-val AmberDarker = Color(0xFF7C4E00)
-/** Warm glow used for inner light inside glass and ambient pools. */
-val AmberGlow = Color(0xFFFFB84D)
-val Peach = Color(0xFFFFC9A3)
-val RoseSoft = Color(0xFFFFB7C5)
-val HoneyLight = Color(0xFFFFF3D6)
+/** Dark-mode paper: soft charcoal stock, light ink. */
+val PaperDark = Color(0xFF202023)
+val PaperInkDark = Color(0xFFF5F5F7)
+val PaperLineDark = Color(0xFF2E2E33)
+val PaperEdgeDark = Color(0xFF333338)
 
-/** Faint ruled-line colour for paper slips. */
-val PaperLine = Color(0xFFD9BE93)
-val PaperShadow = Color(0xFFB98A4A)
-
-/** Glass tints (alpha applied at use sites via copy()). */
+// --- Legacy v2 names, remapped ---
+// Wrapped/Break screens (another workstream) still import a few of
+// these. They now resolve to the v3 neutral/accent palette so nothing
+// amber survives anywhere. Do not use in new code.
+val Cream = BgLight
+val Paper = PaperLight
+val PaperWarm = SurfaceMutedLight
+val Amber = AccentLight
+val AmberDeep = AccentLight
+val AmberSoft = AccentContainerLight
+val AmberDark = AccentLight
+val AmberDarker = AccentLight
+val AmberGlow = AccentDark
+val Ink = TextLight
+val InkSoft = TextSecondaryLight
+val InkDeep = TextLight
+val Sage = TextSecondaryLight
+val SageDark = TextSecondaryLight
+val Coral = ErrorLight
+val CoralDark = ErrorLight
+val Peach = SurfaceMutedLight
+val RoseSoft = SurfaceMutedLight
+val HoneyLight = BgLight
+val PaperLine = PaperLineLight
+val PaperShadow = Color(0xFF1D1D1F)
 val GlassWhite = Color(0xFFFFFFFF)
-val GlassWarm = Color(0xFFFFF6E3)
-val GlassNight = Color(0xFF3A2C1E)
-val GlassNightDeep = Color(0xFF241A12)
-
-val InkDeep = Color(0xFF2A1C08)
-val NightBgDeep = Color(0xFF120D08)
-val NightAmber = Color(0xFFFFC766)
-val SageDark = Color(0xFF5B7F2E)
-val CoralDark = Color(0xFFC2452F)
+val GlassWarm = SurfaceLight
+val GlassNight = SurfaceDark
+val GlassNightDeep = BgDark
+val NightBg = BgDark
+val NightBgDeep = BgDark
+val NightSurface = SurfaceDark
+val NightCard = SurfaceDark
+val NightInk = TextDark
+val NightInkSoft = TextSecondaryDark
+val NightAmber = AccentDark
