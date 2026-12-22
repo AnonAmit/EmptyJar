@@ -13,6 +13,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -24,7 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -45,6 +46,8 @@ import com.anonamit.emptyjar.ui.screens.NoteDetailScreen
 import com.anonamit.emptyjar.ui.screens.NotesScreen
 import com.anonamit.emptyjar.ui.screens.SettingsScreen
 import com.anonamit.emptyjar.ui.screens.WrappedScreen
+import com.anonamit.emptyjar.ui.theme.AppearanceMode
+import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.ui.theme.EmptyJarTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -55,49 +58,73 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            EmptyJarTheme {
-                EmptyJarNav()
+            val viewModel: JarViewModel = viewModel()
+            val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val darkTheme = when (settings?.appearanceMode) {
+                AppearanceMode.LIGHT -> false
+                AppearanceMode.DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            EmptyJarTheme(darkTheme = darkTheme) {
+                EmptyJarNav(viewModel)
             }
         }
     }
 }
 
-// Screen travel: a springy slide + fade, like glass panes gliding past
-// each other. The add-slip screen rises from the bottom instead.
-private val enterTransition: EnterTransition =
-    fadeIn(GlassMotion.screenSpring()) +
-        slideInHorizontally(GlassMotion.screenSpring()) { it / 7 }
-private val exitTransition: ExitTransition =
-    fadeOut(GlassMotion.screenSpring()) +
-        slideOutHorizontally(GlassMotion.screenSpring()) { -it / 7 }
-private val popEnterTransition: EnterTransition =
-    fadeIn(GlassMotion.screenSpring()) +
-        slideInHorizontally(GlassMotion.screenSpring()) { -it / 7 }
-private val popExitTransition: ExitTransition =
-    fadeOut(GlassMotion.screenSpring()) +
-        slideOutHorizontally(GlassMotion.screenSpring()) { it / 7 }
-private val riseEnterTransition: EnterTransition =
-    fadeIn(GlassMotion.sheetSpring()) +
-        slideInVertically(GlassMotion.sheetSpring()) { it / 4 }
-private val riseExitTransition: ExitTransition =
-    fadeOut(GlassMotion.sheetSpring()) +
-        slideOutVertically(GlassMotion.sheetSpring()) { it / 4 }
-
-/** Destinations that show the floating bottom navigation pill. */
+/** Destinations that show the floating glass dock. */
 private val topLevelRoutes = setOf("home", "notes", "wrapped", "settings")
 
 @Composable
-private fun EmptyJarNav() {
-    val viewModel: JarViewModel = viewModel()
+private fun EmptyJarNav(viewModel: JarViewModel) {
     val navController = rememberNavController()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // Shared with JarHomeScreen so the nav pill's centre action can pop
+    // Shared with JarHomeScreen so the dock's centre action can pop
     // the jar lid before the editor opens.
     val lidSignal = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val reducedMotion = settings?.reducedMotion ?: false
+
+    // Screen travel: a short slide + fade. The editor rises like a
+    // sheet. Reduced motion collapses everything to a brief fade.
+    val enterTransition: EnterTransition = if (reducedMotion) {
+        fadeIn(GlassMotion.reducedFade())
+    } else {
+        fadeIn(GlassMotion.screenSpring()) +
+            slideInHorizontally(GlassMotion.screenSpring()) { it / 12 }
+    }
+    val exitTransition: ExitTransition = if (reducedMotion) {
+        fadeOut(GlassMotion.reducedFade())
+    } else {
+        fadeOut(GlassMotion.screenSpring()) +
+            slideOutHorizontally(GlassMotion.screenSpring()) { -it / 12 }
+    }
+    val popEnterTransition: EnterTransition = if (reducedMotion) {
+        fadeIn(GlassMotion.reducedFade())
+    } else {
+        fadeIn(GlassMotion.screenSpring()) +
+            slideInHorizontally(GlassMotion.screenSpring()) { -it / 12 }
+    }
+    val popExitTransition: ExitTransition = if (reducedMotion) {
+        fadeOut(GlassMotion.reducedFade())
+    } else {
+        fadeOut(GlassMotion.screenSpring()) +
+            slideOutHorizontally(GlassMotion.screenSpring()) { it / 12 }
+    }
+    val riseEnterTransition: EnterTransition = if (reducedMotion) {
+        fadeIn(GlassMotion.reducedFade())
+    } else {
+        fadeIn(GlassMotion.sheetSpring()) +
+            slideInVertically(GlassMotion.sheetSpring()) { it / 5 }
+    }
+    val riseExitTransition: ExitTransition = if (reducedMotion) {
+        fadeOut(GlassMotion.reducedFade())
+    } else {
+        fadeOut(GlassMotion.sheetSpring()) +
+            slideOutVertically(GlassMotion.sheetSpring()) { it / 5 }
+    }
 
     // Make sure the daily reminder is booked whenever the app opens.
     LaunchedEffect(settings?.reminderEnabled, settings?.reminderHour, settings?.reminderMinute) {
@@ -165,7 +192,6 @@ private fun EmptyJarNav() {
             composable("notes") {
                 NotesScreen(
                     viewModel = viewModel,
-                    onBack = { navController.popBackStack() },
                     onOpenNote = { id -> navController.navigate("note/$id") }
                 )
             }
@@ -194,12 +220,14 @@ private fun EmptyJarNav() {
             composable("settings") {
                 SettingsScreen(
                     viewModel = viewModel,
-                    onBack = { navController.popBackStack() },
                     onTestBreak = { navController.navigate("break") }
                 )
             }
         }
 
+        // Compact floating glass dock, clear of the navigation bar.
+        // Screens reserve EJSpace.navClearance at the bottom so
+        // content is never obscured.
         AnimatedVisibility(
             visible = currentRoute in topLevelRoutes,
             enter = fadeIn(GlassMotion.sheetSpring()) +
@@ -209,8 +237,8 @@ private fun EmptyJarNav() {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp, top = 18.dp)
+                .padding(horizontal = EJSpace.md)
+                .padding(bottom = EJSpace.sm)
         ) {
             GlassBottomNav(
                 currentRoute = currentRoute,
