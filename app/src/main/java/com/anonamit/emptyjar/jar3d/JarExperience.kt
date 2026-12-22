@@ -270,8 +270,18 @@ internal object JarSharedResources {
                 Utils.init()
                 EngineGuard.step("loadLibrary gltfio-jni")
                 System.loadLibrary("gltfio-jni")
-                EngineGuard.step("Engine.create")
-                Engine.create().also { engine = it }
+                // Explicit OpenGL ES backend (v3.0.4): removes any
+                // doubt about DEFAULT backend selection on Mali —
+                // Filament's Vulkan path on Mali-G615 is far less
+                // exercised than GLES, and the jar needs nothing
+                // Vulkan-only. All engine calls stay on the main
+                // thread (LaunchedEffect acquire, SceneView renders
+                // via Choreographer on main), as Filament requires.
+                EngineGuard.step("Engine.create (OPENGL)")
+                Engine.create(Engine.Backend.OPENGL).also {
+                    engine = it
+                    AppLog.log("Jar3D", "engine backend=${it.backend}")
+                }
             }
             if (materialLoader == null) EngineGuard.step("MaterialLoader (UbershaderProvider)")
             val loader = materialLoader ?: MaterialLoader(eng, context).also { materialLoader = it }
