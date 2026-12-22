@@ -1,4 +1,4 @@
 <resources>
-    <!-- Dark-mode window background matches the night ambient base. -->
-    <color name="window_background">#1A140E</color>
+    <!-- Dark-mode window background matches the graphite studio base. -->
+    <color name="window_background">#0B0B0D</color>
 </resources>
