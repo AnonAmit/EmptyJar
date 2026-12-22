@@ -13,8 +13,8 @@ android {
         applicationId = "com.anonamit.emptyjar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "3.0.2"
+        versionCode = 7
+        versionName = "3.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -82,7 +82,9 @@ dependencies {
     implementation(libs.play.services.auth)
     implementation(libs.okhttp)
     implementation(libs.sceneview)
-    implementation(libs.filament.filamat)
+    // filamat removed in v3.0.3: runtime shader compilation is the
+    // suspected native-crash path on Mali; glass uses SceneView's
+    // precompiled materials instead (see JarMaterials.kt).
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
