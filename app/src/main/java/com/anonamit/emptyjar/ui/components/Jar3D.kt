@@ -20,7 +20,7 @@ import java.time.LocalDate
  * Legacy jar composable kept for the existing screens.
  *
  * The real 3D engine lives in `com.anonamit.emptyjar.jar3d.JarExperience`
- * (EmptyJar v2.0.0). This wrapper preserves the old
+ * (EmptyJar v3.0.0). This wrapper preserves the old
  * `Jar3D(noteCount, breakProgress, interactive)` signature so JarHomeScreen
  * and BreakJarScreen keep compiling until they are rewired to the full
  * [JarExperience] contract (real notes, sensor gravity, haptics, slip
@@ -37,7 +37,9 @@ fun Jar3D(
     noteCount: Int,
     modifier: Modifier = Modifier,
     breakProgress: Float = 0f,
-    interactive: Boolean = true
+    interactive: Boolean = true,
+    sealed: Boolean = false,
+    darkTheme: Boolean? = null
 ) {
     val notes = remember(noteCount) {
         val year = LocalDate.now().year
@@ -87,6 +89,8 @@ fun Jar3D(
         lidOpenSignal = lidOpenSignal,
         newSlipSignal = newSlipSignal,
         breakSignal = breakSignal,
-        onBreakFinished = {}
+        onBreakFinished = {},
+        sealed = sealed,
+        darkTheme = darkTheme
     )
 }
