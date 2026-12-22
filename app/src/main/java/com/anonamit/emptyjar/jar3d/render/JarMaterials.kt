@@ -138,22 +138,25 @@ fun buildJarMaterials(
     // --- Textures -----------------------------------------------------------
     EngineGuard.step("materials: paper textures")
     val paperTextures = (0 until 4).map { variant ->
-        createTexture2D(engine, paperBitmap(variant)).also { ownedTextures.add(it) }
+        EngineGuard.step("materials: paper bitmap $variant")
+        createTexture2D(engine, paperBitmap(variant), label = "paper$variant")
+            .also { ownedTextures.add(it) }
     }
     EngineGuard.step("materials: ground/mote/empty textures")
-    val groundTexture = createTexture2D(engine, groundBitmap()).also { ownedTextures.add(it) }
-    val moteTexture = createTexture2D(engine, moteBitmap(), mipmaps = false).also { ownedTextures.add(it) }
-    val emptyTexture = createTexture2D(engine, emptyBitmap(), mipmaps = false).also { ownedTextures.add(it) }
+    val groundTexture = createTexture2D(engine, groundBitmap(), label = "ground").also { ownedTextures.add(it) }
+    val moteTexture = createTexture2D(engine, moteBitmap(), mipmaps = false, label = "mote").also { ownedTextures.add(it) }
+    val emptyTexture = createTexture2D(engine, emptyBitmap(), mipmaps = false, label = "empty").also { ownedTextures.add(it) }
     EngineGuard.step("materials: crack textures")
     val crackTextures = (0 until CRACK_STEPS).map { step ->
-        createTexture2D(engine, crackBitmap(step), mipmaps = false).also { ownedTextures.add(it) }
+        createTexture2D(engine, crackBitmap(step), mipmaps = false, label = "crack$step")
+            .also { ownedTextures.add(it) }
     }
     // Separate cubemaps: contrasty studio for reflections, near-flat
     // background-matched studio for the visible skybox (see JarTextures).
     EngineGuard.step("materials: IBL cubemap upload")
-    val iblCubemap = createCubemap(engine, iblCubemapFaceBitmaps(darkTheme))
+    val iblCubemap = createCubemap(engine, iblCubemapFaceBitmaps(darkTheme), label = "ibl")
     EngineGuard.step("materials: skybox cubemap upload")
-    val skyboxCubemap = createCubemap(engine, skyboxCubemapFaceBitmaps(darkTheme))
+    val skyboxCubemap = createCubemap(engine, skyboxCubemapFaceBitmaps(darkTheme), label = "skybox")
 
     // --- Environment (IBL reflections + matching skybox) --------------------
     EngineGuard.step("materials: IndirectLight build")

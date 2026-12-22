@@ -8,8 +8,10 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.anonamit.emptyjar.diagnostics.EngineGuard
 import com.google.android.filament.Engine
 import com.google.android.filament.Texture
+import com.google.android.filament.android.TextureHelper
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.cos
@@ -57,9 +59,37 @@ private fun mipLevels(width: Int, height: Int): Int {
     return (ln(maxDim.toDouble()) / ln(2.0)).toInt() + 1
 }
 
+/**
+ * Upload sources retained for the process lifetime.
+ *
+ * v3.0.3 device crash: died natively at the first texture step
+ * ("materials: paper textures") seconds after buildJarMaterials
+ * started. The upload used a bare PixelBufferDescriptor wrapping a
+ * direct ByteBuffer with NO callback — Filament uploads are async
+ * (driver thread), and without a callback/handler nothing guarantees
+ * the buffer stays alive until the upload reads it; GC freeing the
+ * direct buffer mid-upload is a native use-after-free. SceneView's
+ * own bitmap path (ImageTexture.setBitmap) goes through Filament's
+ * TextureHelper, which manages descriptor lifetime correctly.
+ *
+ * v3.0.4: 2D uploads use TextureHelper.setBitmap (the textbook
+ * SceneView/Filament path), cubemap descriptors carry a callback
+ * retaining their buffer, and every source bitmap/buffer is also
+ * retained here as belt-and-braces (a few MB, process-lifetime
+ * materials anyway).
+ */
+private val retainedUploadSources = mutableListOf<Any>()
+
 /** Uploads a 2D texture; power-of-two bitmaps get a full mip chain. */
-fun createTexture2D(engine: Engine, bitmap: Bitmap, mipmaps: Boolean = true): Texture {
+fun createTexture2D(
+    engine: Engine,
+    bitmap: Bitmap,
+    mipmaps: Boolean = true,
+    label: String? = null
+): Texture {
+    retainedUploadSources.add(bitmap)
     val levels = if (mipmaps) mipLevels(bitmap.width, bitmap.height) else 1
+    if (label != null) EngineGuard.step("texture $label: build ${bitmap.width}x${bitmap.height} levels=$levels")
     val texture = Texture.Builder()
         .width(bitmap.width)
         .height(bitmap.height)
@@ -67,16 +97,12 @@ fun createTexture2D(engine: Engine, bitmap: Bitmap, mipmaps: Boolean = true): Te
         .sampler(Texture.Sampler.SAMPLER_2D)
         .format(Texture.InternalFormat.RGBA8)
         .build(engine)
-    texture.setImage(
-        engine,
-        0,
-        Texture.PixelBufferDescriptor(
-            bitmapToRgbaBuffer(bitmap),
-            Texture.Format.RGBA,
-            Texture.Type.UBYTE
-        )
-    )
-    if (mipmaps) texture.generateMipmaps(engine)
+    if (label != null) EngineGuard.step("texture $label: upload (TextureHelper.setBitmap)")
+    TextureHelper.setBitmap(engine, texture, 0, bitmap)
+    if (mipmaps) {
+        if (label != null) EngineGuard.step("texture $label: generateMipmaps")
+        texture.generateMipmaps(engine)
+    }
     return texture
 }
 
@@ -84,9 +110,10 @@ fun createTexture2D(engine: Engine, bitmap: Bitmap, mipmaps: Boolean = true): Te
  * Uploads a cubemap from 6 face bitmaps in Filament face order:
  * +X, -X, +Y, -Y, +Z, -Z.
  */
-fun createCubemap(engine: Engine, faces: List<Bitmap>): Texture {
+fun createCubemap(engine: Engine, faces: List<Bitmap>, label: String? = null): Texture {
     require(faces.size == 6)
     val size = faces[0].width
+    if (label != null) EngineGuard.step("cubemap $label: build ${size}x$size")
     val texture = Texture.Builder()
         .width(size)
         .height(size)
@@ -95,24 +122,23 @@ fun createCubemap(engine: Engine, faces: List<Bitmap>): Texture {
         .format(Texture.InternalFormat.RGBA8)
         .build(engine)
     for (face in 0 until 6) {
+        if (label != null) EngineGuard.step("cubemap $label: upload face $face")
         // Cubemap faces upload through the z-offset form: level, x/y/z
-        // offsets (z = face index), then width/height/depth.
-        texture.setImage(
-            engine,
-            0,
-            0,
-            0,
-            face,
-            size,
-            size,
-            1,
-            Texture.PixelBufferDescriptor(
-                bitmapToRgbaBuffer(faces[face]),
-                Texture.Format.RGBA,
-                Texture.Type.UBYTE
-            )
+        // offsets (z = face index), then width/height/depth. The
+        // descriptor callback retains the buffer until Filament's
+        // async upload has consumed it (see retainedUploadSources).
+        val buffer = bitmapToRgbaBuffer(faces[face])
+        retainedUploadSources.add(buffer)
+        retainedUploadSources.add(faces[face])
+        val descriptor = Texture.PixelBufferDescriptor(
+            buffer,
+            Texture.Format.RGBA,
+            Texture.Type.UBYTE
         )
+        descriptor.setCallback(buffer) { /* upload consumed; buffer stays retained */ }
+        texture.setImage(engine, 0, 0, 0, face, size, size, 1, descriptor)
     }
+    if (label != null) EngineGuard.step("cubemap $label: generateMipmaps")
     texture.generateMipmaps(engine)
     return texture
 }
