@@ -330,7 +330,8 @@ private fun JarScene(
 ) {
     val engine = shared.engine
     // SceneView's default view disables shadowing; the jar needs shadow maps
-    // (except LITE) and screen-space refraction for the glass tiers.
+    // (except LITE). Screen-space refraction stays off since v3.0.3:
+    // glass is a precompiled transparent material, not a refraction shader.
     // v3 adds FXAA, dynamic resolution (adaptive render scale) and neutral
     // colour grading (ACES, slight contrast, slight desaturation so no
     // residual warmth can creep back in).

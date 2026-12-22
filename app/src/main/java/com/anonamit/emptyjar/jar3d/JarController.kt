@@ -136,6 +136,7 @@ class JarController {
     private var extractionGeometry: FilamentGeometry? = null
 
     private var jarNode: Node? = null
+    private var crackNode: Node? = null
     private var lidNode: Node? = null
     private var groundNode: Node? = null
     private val slipNodes: MutableMap<Long, Node> = mutableMapOf()
@@ -322,10 +323,16 @@ class JarController {
         )
 
         jarNode = createMeshNode(engine, jarGeo!!, materials.glassInstance, castShadows = false, receiveShadows = false)
+        // Crack overlay (v3.0.3): same jar geometry a hair larger, with
+        // the transparent crack texture; replaces the old in-shader
+        // crack sampler now that glass is a precompiled material.
+        crackNode = createMeshNode(engine, jarGeo!!, materials.crackInstance, castShadows = false, receiveShadows = false)
+        crackNode?.let { syncNodeTransform(it, Float3(0f, 0f, 0f), Quat.IDENTITY, CRACK_OVERLAY_SCALE) }
         lidNode = createMeshNode(engine, lidGeo!!, materials.lidInstance, castShadows = tier != ResolvedTier.LITE, receiveShadows = true)
         groundNode = createMeshNode(engine, groundGeo!!, materials.groundInstance, castShadows = false, receiveShadows = true)
         childNodes.add(groundNode!!)
         childNodes.add(jarNode!!)
+        childNodes.add(crackNode!!)
         childNodes.add(lidNode!!)
 
         configureLights(engine, keyLightNode)
@@ -338,18 +345,16 @@ class JarController {
         }
         JarRendererDiagnostics.update(
             JarRendererState(
-                kind = if (materials.glassHasCrackSampler) {
-                    JarRendererKind.FILAMENT
-                } else {
-                    JarRendererKind.FILAMENT_SIMPLE_GLASS
-                },
+                // v3.0.3: glass is SceneView's precompiled transparent
+                // PBR material (no custom shader, no refraction).
+                kind = JarRendererKind.FILAMENT,
                 failureReason = listOfNotNull(
                     materials.glassFailureReason,
                     JarSharedResources.lastFailureReason
                 ).joinToString("; ").ifBlank { null },
                 qualityTier = tier.name,
-                glassShaderActive = materials.glassHasCrackSampler,
-                refractionActive = materials.glassRefractionActive
+                glassShaderActive = false,
+                refractionActive = false
             )
         )
     }
@@ -376,11 +381,12 @@ class JarController {
         }
         motes.clear()
         moteNodes.clear()
-        listOfNotNull(jarNode, lidNode, groundNode).forEach { node ->
+        listOfNotNull(jarNode, crackNode, lidNode, groundNode).forEach { node ->
             nodes?.remove(node)
             destroyMeshNode(eng, node)
         }
         jarNode = null
+        crackNode = null
         lidNode = null
         groundNode = null
         listOfNotNull(fillLightNode, rimLightNode).forEach { node ->
@@ -1090,9 +1096,12 @@ class JarController {
                     materials?.setCrackStep(step)
                 }
                 // Nervous rattle while cracks spread.
+                val jitter = if (reducedMotion) 0f else sin(breakT * 90f) * 0.0016f * (breakT / crackDuration)
                 jarNode?.let { node ->
-                    val jitter = if (reducedMotion) 0f else sin(breakT * 90f) * 0.0016f * (breakT / crackDuration)
                     syncNodeTransform(node, Float3(jitter, 0f, 0f), Quat.IDENTITY, 1f)
+                }
+                crackNode?.let { node ->
+                    syncNodeTransform(node, Float3(jitter, 0f, 0f), Quat.IDENTITY, CRACK_OVERLAY_SCALE)
                 }
                 if (breakT >= crackDuration) shatter()
             }
@@ -1118,6 +1127,11 @@ class JarController {
             engine?.let { destroyMeshNode(it, node) }
         }
         jarNode = null
+        crackNode?.let { node ->
+            childNodes?.remove(node)
+            engine?.let { destroyMeshNode(it, node) }
+        }
+        crackNode = null
 
         // Lid pops off ballistically.
         lidFlying = true
@@ -1251,6 +1265,11 @@ class JarController {
         if (jarNode == null) {
             jarNode = createMeshNode(eng, geometry, mats.glassInstance, castShadows = false, receiveShadows = false)
             childNodes?.add(jarNode!!)
+        }
+        if (crackNode == null) {
+            crackNode = createMeshNode(eng, geometry, mats.crackInstance, castShadows = false, receiveShadows = false)
+            crackNode?.let { syncNodeTransform(it, Float3(0f, 0f, 0f), Quat.IDENTITY, CRACK_OVERLAY_SCALE) }
+            childNodes?.add(crackNode!!)
         }
         lidFlying = false
         lidSettled = false
@@ -1471,6 +1490,8 @@ class JarController {
         // Lid origin sits 22mm below the rim top when closed (ceiling rests on the rim).
         private const val LID_CENTRE_Y = -0.022f
         private const val GROUND_RADIUS = 1.85f
+        // Crack overlay sits 0.4% proud of the glass to avoid z-fighting.
+        private const val CRACK_OVERLAY_SCALE = 1.004f
         // Neutral studio ratios: strong white key, weak cool fill (shadow
         // side stays readable but modelled), bright rim for glass edges.
         private const val KEY_INTENSITY = 58000f

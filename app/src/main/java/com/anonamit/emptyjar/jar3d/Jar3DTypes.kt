@@ -51,12 +51,12 @@ enum class JarRendererKind {
     /** Nothing has initialised yet (or the jar is not composed). */
     UNKNOWN,
 
-    /** Full Filament PBR glass (custom shader, refraction on HIGH/BALANCED). */
+    /** Filament PBR glass (SceneView precompiled transparent material). */
     FILAMENT,
 
     /**
-     * Filament is running but the custom glass shader failed to compile, so
-     * glass is the fresnel / colour-instance fallback. Still real 3D.
+     * Legacy (pre-v3.0.3 custom-shader fallback). No longer produced;
+     * kept so older diagnostics values still render.
      */
     FILAMENT_SIMPLE_GLASS,
 
@@ -76,7 +76,7 @@ data class JarRendererState(
     val failureReason: String? = null,
     /** Resolved quality tier name: HIGH / BALANCED / LITE. */
     val qualityTier: String? = null,
-    /** True when the custom glass shader (with crack sampler) is active. */
+    /** True when a custom glass shader is active (never since v3.0.3). */
     val glassShaderActive: Boolean = false,
     /** True when screen-space refraction is enabled for this tier/device. */
     val refractionActive: Boolean = false,
