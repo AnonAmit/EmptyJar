@@ -6,42 +6,55 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.anonamit.emptyjar.ui.theme.AmberGlow
-import com.anonamit.emptyjar.ui.theme.GlassNight
-import com.anonamit.emptyjar.ui.theme.GlassWarm
-import com.anonamit.emptyjar.ui.theme.GlassWhite
-import com.anonamit.emptyjar.ui.theme.PaperShadow
+import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.theme.EJSpace
 
 /**
- * Liquid Glass design tokens for EmptyJar v2.0.0.
+ * Liquid Glass material tokens (v3).
  *
- * Spacing follows a 4dp system; radii favour generous 28dp+ corners;
- * glass colours are translucent layers (base tint + vertical light
- * gradient + luminous border + warm inner glow) tuned per theme so text
- * placed on top keeps safe contrast in both light and dark mode.
+ * Glass is chrome only — floating nav dock, toolbars, contextual and
+ * floating controls, sheets, segmented controls. Content surfaces are
+ * solid and flat (see GlassCard, which is now a plain content surface).
+ *
+ * The material is neutral: a translucent surface tint, a specular edge
+ * highlight along the top rim, a hairline separator edge, and a soft
+ * neutral shadow. No glow, no colour wash, no decorative gradient.
+ *
+ * Spacing/radius aliases delegate to the EJ tokens in ui/theme so the
+ * Wrapped/Break workstream's existing GlassSpace/GlassRadius call
+ * sites keep compiling against the new system.
  */
 
 object GlassSpace {
-    val xs = 4.dp
-    val sm = 8.dp
-    val md = 16.dp
-    val lg = 24.dp
-    val xl = 32.dp
-    val xxl = 48.dp
-    /** Horizontal screen gutter. */
-    val screen = 20.dp
-    /** Bottom clearance so scroll content clears the floating nav pill. */
-    val navClearance = 108.dp
+    val xs = EJSpace.xs
+    val sm = EJSpace.sm
+    val md = EJSpace.md
+    val lg = EJSpace.lg
+    val xl = EJSpace.xxl
+    val xxl = EJSpace.xxxl
+    val screen = EJSpace.screen
+    val navClearance = EJSpace.navClearance
 }
 
 object GlassRadius {
-    val card = 28.dp
-    val sheet = 32.dp
-    val button = 28.dp
-    val small = 16.dp
-    val paper = 12.dp
-    val pill = 999.dp
-    val chip = 999.dp
+    val card = EJRadius.lg
+    val sheet = EJRadius.sheet
+    val button = EJRadius.md
+    val small = EJRadius.sm
+    val paper = EJRadius.paper
+    val pill = EJRadius.pill
+    val chip = EJRadius.pill
+    val dock = EJRadius.dock
+    val group = EJRadius.group
+}
+
+/** Blur radii for the glass backdrop layer (API 31+ RenderEffect). */
+object GlassBlur {
+    /** Dock, toolbars, floating controls. */
+    const val CHROME = 28f
+
+    /** Sheets. */
+    const val SHEET = 36f
 }
 
 /** True when the active colour scheme is a dark one. */
@@ -51,10 +64,12 @@ fun isGlassDark(): Boolean =
     MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 /**
- * The layered colours that make a glass surface. [base] is the translucent
- * body tint, [lightTop]/[lightBottom] form the vertical light gradient,
- * [borderTop]/[borderBottom] the luminous edge, [glow] the warm inner
- * light, and [shadow] the soft cast colour.
+ * The layered colours that make a glass surface.
+ * [base] translucent body tint, [lightTop]/[lightBottom] the faint
+ * vertical light falloff, [borderTop] the specular top edge,
+ * [borderBottom] the hairline lower edge, [highlight] the
+ * touch-responsive sheen, [shadow] the soft cast colour, [scrim] a
+ * barely-there layer under content for contrast.
  */
 data class GlassPalette(
     val base: Color,
@@ -62,34 +77,45 @@ data class GlassPalette(
     val lightBottom: Color,
     val borderTop: Color,
     val borderBottom: Color,
-    val glow: Color,
+    val highlight: Color,
     val shadow: Color,
     val scrim: Color
-)
+) {
+    /** Legacy v2 field name (was the amber inner glow). Now neutral. */
+    val glow: Color get() = highlight
+}
 
 @Composable
 @ReadOnlyComposable
 fun glassPalette(): GlassPalette =
     if (isGlassDark()) {
         GlassPalette(
-            base = GlassNight.copy(alpha = 0.52f),
-            lightTop = GlassWhite.copy(alpha = 0.13f),
-            lightBottom = GlassWhite.copy(alpha = 0.03f),
-            borderTop = GlassWhite.copy(alpha = 0.34f),
-            borderBottom = GlassWhite.copy(alpha = 0.05f),
-            glow = AmberGlow.copy(alpha = 0.16f),
-            shadow = Color.Black.copy(alpha = 0.45f),
-            scrim = Color.Black.copy(alpha = 0.28f)
+            base = Color(0xFF1C1C1F).copy(alpha = 0.68f),
+            lightTop = Color.White.copy(alpha = 0.10f),
+            lightBottom = Color.White.copy(alpha = 0.02f),
+            borderTop = Color.White.copy(alpha = 0.28f),
+            borderBottom = Color.White.copy(alpha = 0.06f),
+            highlight = Color.White.copy(alpha = 0.10f),
+            shadow = Color.Black.copy(alpha = 0.50f),
+            scrim = Color.Black.copy(alpha = 0.08f)
         )
     } else {
         GlassPalette(
-            base = GlassWarm.copy(alpha = 0.55f),
-            lightTop = GlassWhite.copy(alpha = 0.62f),
-            lightBottom = GlassWhite.copy(alpha = 0.22f),
-            borderTop = GlassWhite.copy(alpha = 0.85f),
-            borderBottom = GlassWhite.copy(alpha = 0.18f),
-            glow = AmberGlow.copy(alpha = 0.22f),
-            shadow = PaperShadow.copy(alpha = 0.35f),
-            scrim = Color(0xFF3E2C1A).copy(alpha = 0.10f)
+            base = Color.White.copy(alpha = 0.72f),
+            lightTop = Color.White.copy(alpha = 0.55f),
+            lightBottom = Color.White.copy(alpha = 0.10f),
+            borderTop = Color.White.copy(alpha = 0.90f),
+            borderBottom = Color(0xFF1D1D1F).copy(alpha = 0.08f),
+            highlight = Color.White.copy(alpha = 0.45f),
+            shadow = Color(0xFF1D1D1F).copy(alpha = 0.16f),
+            scrim = Color.White.copy(alpha = 0.10f)
         )
     }
+
+/** Dock/toolbar height tokens. */
+object GlassChromeSize {
+    val dockHeight = 64.dp
+    val dockItemHeight = 52.dp
+    val toolbarHeight = 52.dp
+    val floatingControl = 52.dp
+}

@@ -1,11 +1,14 @@
 package com.anonamit.emptyjar.ui.glass
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,71 +44,88 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.anonamit.emptyjar.ui.theme.Amber
-import com.anonamit.emptyjar.ui.theme.AmberDark
-import com.anonamit.emptyjar.ui.theme.AmberDarker
-import com.anonamit.emptyjar.ui.theme.InkDeep
-import com.anonamit.emptyjar.ui.theme.NightAmber
+import androidx.compose.ui.unit.sp
+import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.theme.EJTouchTarget
 
 /**
- * Floating glass chrome: the header pill that replaces the top app bar,
- * and the bottom navigation pill with a raised centre "add slip" action.
- * Both float over the ambient scene so the jar stays centre-stage.
+ * Floating glass chrome (v3): the toolbar row for pushed screens and
+ * the compact floating nav dock. Top-level screens have no toolbar
+ * and no back button — they use a large title in the content.
  */
 
 /**
- * Floating header: optional back button, serif title, and actions,
- * all inside a glass pill. Screens add status-bar padding above it.
+ * Toolbar for pushed screens: glass back/close control on the left,
+ * centred title, optional actions on the right. Not a pill card —
+ * just the floating controls over the studio background.
+ * Screens add status-bar padding above it.
  */
 @Composable
 fun GlassTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    backIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowBack,
+    backContentDescription: String = "Back",
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    GlassPill(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(GlassChromeSize.toolbarHeight)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onBack != null) {
-                GlassIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    onClick = onBack
-                )
-                Spacer(Modifier.width(6.dp))
-            } else {
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
+        if (onBack != null) {
+            GlassIconButton(
+                icon = backIcon,
+                contentDescription = backContentDescription,
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.CenterStart)
             )
-            actions()
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 64.dp)
+        )
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions
+        )
     }
 }
 
-/** One destination in the floating bottom navigation. */
+/** One destination in the floating dock. [slot] counts the centre add action. */
 private data class NavItemSpec(
     val route: String,
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val slot: Int
 )
 
+private val navItems = listOf(
+    NavItemSpec("home", "Jar", Icons.Filled.Liquor, slot = 0),
+    NavItemSpec("notes", "Memories", Icons.Filled.StickyNote2, slot = 1),
+    NavItemSpec("wrapped", "Wrapped", Icons.Filled.AutoAwesome, slot = 3),
+    NavItemSpec("settings", "Settings", Icons.Filled.Settings, slot = 4)
+)
+
+private const val DOCK_SLOTS = 5
+private const val ADD_SLOT = 2
+
 /**
- * Floating bottom navigation pill: Jar, Notes, a raised amber
- * "add slip" action in the centre, Wrapped, and Settings.
- * The selected destination glows amber; every target is 48dp+.
+ * Compact floating glass dock: Jar, Memories, a centred ice-blue
+ * add-memory control, Wrapped, Settings. A muted indicator pill
+ * glides behind the selected destination on a spring; the selected
+ * icon/label take the accent. Every target is at least 48dp.
+ * The caller positions it with navigation-bar insets.
  */
 @Composable
 fun GlassBottomNav(
@@ -118,97 +137,116 @@ fun GlassBottomNav(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val items = listOf(
-        NavItemSpec("home", "Jar", Icons.Filled.Liquor),
-        NavItemSpec("notes", "Notes", Icons.Filled.StickyNote2)
-    )
-    val trailing = listOf(
-        NavItemSpec("wrapped", "Wrapped", Icons.Filled.AutoAwesome),
-        NavItemSpec("settings", "Settings", Icons.Filled.Settings)
-    )
     val callbacks = mapOf(
         "home" to onJar,
         "notes" to onNotes,
         "wrapped" to onWrapped,
         "settings" to onSettings
     )
+    val selectedSlot = navItems.firstOrNull { it.route == currentRoute }?.slot
 
-    Box(modifier = modifier) {
-        GlassPill(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
-        ) {
+    GlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(EJRadius.dock),
+        shadowElevation = 14.dp,
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val slotWidth = maxWidth / DOCK_SLOTS
+            val indicatorOffset by animateDpAsState(
+                targetValue = slotWidth * (selectedSlot ?: 0),
+                animationSpec = GlassMotion.sheetSpring(),
+                label = "dockIndicator"
+            )
+
+            // Gliding active indicator.
+            if (selectedSlot != null) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffset)
+                        .width(slotWidth)
+                        .height(GlassChromeSize.dockItemHeight)
+                        .padding(horizontal = 3.dp)
+                        .clip(RoundedCornerShape(EJRadius.pill))
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        )
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items.forEach { item ->
-                    NavItem(
-                        spec = item,
-                        selected = currentRoute == item.route,
-                        onClick = callbacks.getValue(item.route),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.width(64.dp))
-                trailing.forEach { item ->
-                    NavItem(
-                        spec = item,
-                        selected = currentRoute == item.route,
-                        onClick = callbacks.getValue(item.route),
-                        modifier = Modifier.weight(1f)
-                    )
+                for (slot in 0 until DOCK_SLOTS) {
+                    if (slot == ADD_SLOT) {
+                        Box(
+                            modifier = Modifier
+                                .width(slotWidth)
+                                .height(GlassChromeSize.dockItemHeight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AddMemoryControl(onClick = onAdd)
+                        }
+                    } else {
+                        val item = navItems.first { it.slot == slot }
+                        NavItem(
+                            spec = item,
+                            selected = currentRoute == item.route,
+                            onClick = callbacks.getValue(item.route),
+                            modifier = Modifier.width(slotWidth)
+                        )
+                    }
                 }
             }
         }
+    }
+}
 
-        // Raised centre action: drop a new slip in the jar.
-        val palette = glassPalette()
-        val dark = isGlassDark()
-        val interactionSource = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = (-14).dp)
-                .size(58.dp)
-                .glassPressScale(interactionSource, GlassMotion.PRESS_SCALE_STRONG)
-                .shadow(
-                    elevation = 14.dp,
-                    shape = CircleShape,
-                    clip = false,
-                    ambientColor = palette.shadow,
-                    spotColor = palette.shadow
-                )
-                .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        if (dark) listOf(NightAmber, Amber)
-                        else listOf(AmberDark, AmberDarker)
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(palette.borderTop, palette.borderBottom)
-                    ),
-                    shape = CircleShape
-                )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onAdd
-                )
-                .semantics { contentDescription = "Add a slip" },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                tint = if (dark) InkDeep else Color.White,
-                modifier = Modifier.size(28.dp)
+/** The centred add-memory control: solid ice blue, glass rim, 48dp. */
+@Composable
+private fun AddMemoryControl(onClick: () -> Unit) {
+    val palette = glassPalette()
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            .size(EJTouchTarget.min)
+            .glassPressScale(interactionSource, GlassMotion.PRESS_SCALE_STRONG)
+            .shadow(
+                elevation = 8.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = palette.shadow,
+                spotColor = palette.shadow
             )
-        }
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .background(
+                if (pressed) Color.Black.copy(alpha = 0.12f) else Color.Transparent
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(palette.borderTop, palette.borderBottom)
+                ),
+                shape = CircleShape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .semantics { contentDescription = "Add a memory" },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(26.dp)
+        )
     }
 }
 
@@ -220,15 +258,6 @@ private fun NavItem(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember(spec.route) { MutableInteractionSource() }
-    val bg by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = GlassMotion.sheetSpring(),
-        label = "navBg"
-    )
     val fg by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary
@@ -240,10 +269,9 @@ private fun NavItem(
     )
     Column(
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .height(GlassChromeSize.dockItemHeight)
             .glassPressScale(interactionSource)
-            .clip(RoundedCornerShape(GlassRadius.pill))
-            .background(bg)
+            .clip(RoundedCornerShape(EJRadius.pill))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -251,22 +279,26 @@ private fun NavItem(
                 onClick = onClick
             )
             .semantics {
-                contentDescription = spec.label + if (selected) ", selected" else ""
+                contentDescription = spec.label
+                this.selected = selected
             }
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
             imageVector = spec.icon,
             contentDescription = null,
             tint = fg,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(23.dp)
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = spec.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = fg
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = fg,
+            maxLines = 1
         )
     }
 }

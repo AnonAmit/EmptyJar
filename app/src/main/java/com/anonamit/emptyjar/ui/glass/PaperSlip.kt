@@ -19,93 +19,172 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.anonamit.emptyjar.ui.theme.HoneyLight
-import com.anonamit.emptyjar.ui.theme.NightCard
-import com.anonamit.emptyjar.ui.theme.Paper
-import com.anonamit.emptyjar.ui.theme.PaperLine
-import com.anonamit.emptyjar.ui.theme.PaperShadow
+import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.theme.EJShadow
+import com.anonamit.emptyjar.ui.theme.MemoryTextStyle
+import com.anonamit.emptyjar.ui.theme.PaperDark
+import com.anonamit.emptyjar.ui.theme.PaperEdgeDark
+import com.anonamit.emptyjar.ui.theme.PaperEdgeLight
+import com.anonamit.emptyjar.ui.theme.PaperInkDark
+import com.anonamit.emptyjar.ui.theme.PaperInkLight
+import com.anonamit.emptyjar.ui.theme.PaperLight
+import com.anonamit.emptyjar.ui.theme.PaperLineDark
+import com.anonamit.emptyjar.ui.theme.PaperLineLight
 
 /**
- * Paper-slip surfaces: the warm counterpart to glass. Slips are paper —
- * cream gradient, faint ruled lines, a soft cast shadow, and a whisper
- * of tilt — while the chrome around them is glass. In dark mode the
- * paper becomes warm lamplit card stock, never grey.
+ * Paper-slip surfaces (v3): the memory itself is paper — ivory in
+ * light mode, soft charcoal stock in dark mode — on the neutral
+ * studio background. Flat solid fill, hairline edge, faint ruled
+ * lines, a soft neutral shadow. No tilt, no warm gradient.
  */
 
 @Composable
-fun paperBrush(): Brush =
-    if (isGlassDark()) {
-        Brush.verticalGradient(listOf(Color(0xFF41321F), NightCard))
-    } else {
-        Brush.verticalGradient(listOf(Paper, HoneyLight))
-    }
+fun paperColor(): Color = if (isGlassDark()) PaperDark else PaperLight
+
+@Composable
+fun paperInkColor(): Color = if (isGlassDark()) PaperInkDark else PaperInkLight
 
 @Composable
 fun paperLineColor(): Color =
-    if (isGlassDark()) PaperLine.copy(alpha = 0.16f) else PaperLine.copy(alpha = 0.38f)
+    if (isGlassDark()) PaperLineDark else PaperLineLight
+
+@Composable
+private fun paperEdgeColor(): Color =
+    if (isGlassDark()) PaperEdgeDark else PaperEdgeLight
 
 /**
- * A paper slip card. [tiltDegrees] gives the hand-placed feel; pass
- * [onClick] to make it tappable with press feedback.
+ * A paper slip surface. [tiltDegrees] is kept for API compatibility
+ * and intentionally ignored — v3 slips sit straight. Pass [onClick]
+ * to make it tappable with press feedback.
  */
 @Composable
 fun PaperCard(
     modifier: Modifier = Modifier,
     tiltDegrees: Float = 0f,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+    ruled: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(GlassRadius.paper)
+    val shape = RoundedCornerShape(EJRadius.paper)
     val lineColor = paperLineColor()
     val interactionSource = remember { MutableInteractionSource() }
 
     var cardModifier = modifier
-        .rotate(tiltDegrees)
         .shadow(
-            elevation = 6.dp,
+            elevation = EJShadow.paper,
             shape = shape,
             clip = false,
-            ambientColor = PaperShadow.copy(alpha = 0.35f),
-            spotColor = PaperShadow.copy(alpha = 0.35f)
+            ambientColor = Color.Black.copy(alpha = 0.10f),
+            spotColor = Color.Black.copy(alpha = 0.10f)
         )
         .clip(shape)
-        .background(paperBrush())
+        .background(paperColor())
         .drawBehind {
-            // Faint ruled lines, like notebook paper.
-            val step = 30.dp.toPx()
-            var y = step
-            while (y < size.height) {
-                drawLine(
-                    color = lineColor,
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y),
-                    strokeWidth = 1f
-                )
-                y += step
+            if (ruled) {
+                // Faint ruled lines, like notebook paper.
+                val step = 28.dp.toPx()
+                var y = step
+                while (y < size.height) {
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1f
+                    )
+                    y += step
+                }
             }
-            // Fold highlight along the top edge.
+        }
+        .border(width = 1.dp, color = paperEdgeColor(), shape = shape)
+
+    if (onClick != null) {
+        cardModifier = cardModifier
+            .glassPressScale(interactionSource)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+    }
+
+    Box(
+        modifier = cardModifier.padding(contentPadding),
+        content = content
+    )
+}
+
+/**
+ * A sealed slip: folded paper. A diagonal fold with a crease line and
+ * a turned-down corner, no text and no preview of any kind — the
+ * caller supplies only date/lock labelling as [content].
+ */
+@Composable
+fun FoldedPaperCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(EJRadius.paper)
+    val lineColor = paperLineColor()
+    val edgeColor = paperEdgeColor()
+    val dark = isGlassDark()
+    val interactionSource = remember { MutableInteractionSource() }
+
+    var cardModifier = modifier
+        .shadow(
+            elevation = EJShadow.paper,
+            shape = shape,
+            clip = false,
+            ambientColor = Color.Black.copy(alpha = 0.10f),
+            spotColor = Color.Black.copy(alpha = 0.10f)
+        )
+        .clip(shape)
+        .background(paperColor())
+        .drawBehind {
+            val fold = 34.dp.toPx()
+            // Crease: diagonal line across the folded corner.
             drawLine(
-                color = Color.White.copy(alpha = 0.5f),
-                start = Offset(0f, 0.5f),
-                end = Offset(size.width, 0.5f),
+                color = lineColor,
+                start = Offset(size.width - fold, 0f),
+                end = Offset(size.width, fold),
+                strokeWidth = 1.5f
+            )
+            // Turned-down corner triangle, a shade darker than the slip.
+            val corner = Path().apply {
+                moveTo(size.width - fold, 0f)
+                lineTo(size.width - fold, fold)
+                lineTo(size.width, fold)
+                close()
+            }
+            drawPath(
+                path = corner,
+                color = if (dark) Color.White.copy(alpha = 0.06f)
+                else Color.Black.copy(alpha = 0.05f)
+            )
+            drawLine(
+                color = lineColor,
+                start = Offset(size.width - fold, 0f),
+                end = Offset(size.width - fold, fold),
+                strokeWidth = 1f
+            )
+            drawLine(
+                color = lineColor,
+                start = Offset(size.width - fold, fold),
+                end = Offset(size.width, fold),
                 strokeWidth = 1f
             )
         }
-        .border(
-            width = 1.dp,
-            color = PaperLine.copy(alpha = 0.35f),
-            shape = shape
-        )
+        .border(width = 1.dp, color = edgeColor, shape = shape)
 
     if (onClick != null) {
         cardModifier = cardModifier
@@ -126,7 +205,7 @@ fun PaperCard(
 
 /**
  * Serif writing field on paper: no outline box, just ink on the slip
- * with a warm amber cursor and a quiet placeholder.
+ * with an ice-blue cursor and a quiet placeholder.
  */
 @Composable
 fun PaperTextField(
@@ -136,10 +215,7 @@ fun PaperTextField(
     modifier: Modifier = Modifier,
     minHeightDp: Int = 120
 ) {
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(
-        fontFamily = FontFamily.Serif,
-        color = MaterialTheme.colorScheme.onSurface
-    )
+    val textStyle = MemoryTextStyle.copy(color = paperInkColor())
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -154,7 +230,7 @@ fun PaperTextField(
                     Text(
                         text = placeholder,
                         style = textStyle.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                         )
                     )
                 }
