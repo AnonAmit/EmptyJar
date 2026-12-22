@@ -10,12 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,12 +35,11 @@ import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.GlassButton
 import com.anonamit.emptyjar.ui.glass.GlassChip
 import com.anonamit.emptyjar.ui.glass.GlassMotion
-import com.anonamit.emptyjar.ui.glass.GlassSpace
 import com.anonamit.emptyjar.ui.glass.GlassTopBar
 import com.anonamit.emptyjar.ui.glass.PaperCard
 import com.anonamit.emptyjar.ui.glass.PaperTextField
-import com.anonamit.emptyjar.ui.glass.glassEnter
 import com.anonamit.emptyjar.ui.glass.paperUnfold
+import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.util.formatNoteDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -47,9 +47,10 @@ import kotlinx.coroutines.launch
 private val moods = listOf("😊", "🥰", "😂", "😌", "🎉", "💪", "🌟", "❤️")
 
 /**
- * Add a slip (Liquid Glass): a paper slip unfolds on the ambient scene,
- * you write on it in serif ink, pick a mood, and it folds itself away
- * into the jar. All save behaviour matches v1.
+ * Add a memory (v3): an ivory paper slip on the neutral background.
+ * You write in serif ink, optionally pick a mood, and saving folds
+ * the slip away — then Home drops it into the jar via
+ * [JarViewModel.onMemorySaved]. All save behaviour matches v1/v2.
  */
 @Composable
 fun AddNoteScreen(
@@ -58,8 +59,8 @@ fun AddNoteScreen(
 ) {
     var text by remember { mutableStateOf("") }
     var mood by remember { mutableStateOf<String?>(null) }
-    var dropping by remember { mutableStateOf(false) }
-    val dropProgress = remember { Animatable(0f) }
+    var folding by remember { mutableStateOf(false) }
+    val foldProgress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val reducedMotion = settings?.reducedMotion ?: false
@@ -74,71 +75,69 @@ fun AddNoteScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = GlassSpace.screen)
+                .padding(horizontal = EJSpace.screen)
         ) {
-            Spacer(Modifier.height(10.dp))
-            GlassTopBar(title = "Today's slip", onBack = onDone)
-
-            Spacer(Modifier.height(22.dp))
-            Text(
-                formatNoteDate(System.currentTimeMillis()),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.glassEnter(reducedMotion = reducedMotion)
+            Spacer(Modifier.height(EJSpace.xs))
+            GlassTopBar(
+                title = "New memory",
+                onBack = onDone,
+                backIcon = Icons.Filled.Close,
+                backContentDescription = "Close"
             )
-            Spacer(Modifier.height(6.dp))
+
+            Spacer(Modifier.height(EJSpace.xl))
             Text(
                 "What good happened today?",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.glassEnter(
-                    delayMillis = 40,
-                    reducedMotion = reducedMotion
-                )
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(EJSpace.lg))
 
-            // The paper slip being written on — unfolds as it arrives,
-            // folds and drops into the jar when saved.
+            // The paper slip: unfolds as it arrives, folds away on save.
             PaperCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .paperUnfold(reducedMotion = reducedMotion, delayMillis = 60)
+                    .paperUnfold(reducedMotion = reducedMotion, delayMillis = 40)
                     .graphicsLayer {
-                        val p = dropProgress.value
+                        val p = foldProgress.value
                         transformOrigin = TransformOrigin(0.5f, 0f)
-                        scaleY = 1f - 0.75f * p
-                        translationY = p * 300.dp.toPx()
+                        // Fold in half, then slip down and away.
+                        scaleY = 1f - 0.72f * p
+                        scaleX = 1f - 0.08f * p
+                        translationY = p * 220.dp.toPx()
                         alpha = 1f - p
-                        rotationZ = p * -6f
+                        rotationZ = p * -3f
                     },
-                tiltDegrees = -0.6f
+                ruled = true
             ) {
-                PaperTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = "Write it like you would on paper…",
-                    minHeightDp = 132
-                )
+                Column {
+                    Text(
+                        formatNoteDate(System.currentTimeMillis()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(EJSpace.sm))
+                    PaperTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        placeholder = "Write it like you would on paper…",
+                        minHeightDp = 168
+                    )
+                }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(EJSpace.xl))
             Text(
-                "How did it feel? (optional)",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.glassEnter(
-                    delayMillis = 120,
-                    reducedMotion = reducedMotion
-                )
+                "Mood",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(EJSpace.xs))
             Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .glassEnter(delayMillis = 150, reducedMotion = reducedMotion)
+                modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
                 moods.forEach { m ->
                     GlassChip(
@@ -150,28 +149,28 @@ fun AddNoteScreen(
                 }
             }
 
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(EJSpace.xxl))
             GlassButton(
-                text = if (dropping) "Dropping it in…" else "Drop it in the jar",
-                icon = Icons.Filled.Add,
-                enabled = text.isNotBlank() && !dropping,
+                text = if (folding) "Folding it in…" else "Fold it into the jar",
+                enabled = text.isNotBlank() && !folding,
                 onClick = {
-                    if (text.isBlank() || dropping) return@GlassButton
-                    dropping = true
+                    if (text.isBlank() || folding) return@GlassButton
+                    folding = true
                     viewModel.addNote(text, mood)
+                    viewModel.onMemorySaved()
                     scope.launch {
                         if (reducedMotion) {
-                            delay(60)
+                            delay(80)
                         } else {
-                            dropProgress.animateTo(1f, GlassMotion.gentleSpring())
-                            delay(140)
+                            foldProgress.animateTo(1f, GlassMotion.gentleSpring())
+                            delay(120)
                         }
                         onDone()
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(EJSpace.xl))
         }
     }
 }

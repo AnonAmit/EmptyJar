@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -32,30 +32,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.data.Note
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
+import com.anonamit.emptyjar.ui.glass.FoldedPaperCard
 import com.anonamit.emptyjar.ui.glass.GlassButton
-import com.anonamit.emptyjar.ui.glass.GlassCard
 import com.anonamit.emptyjar.ui.glass.GlassChip
-import com.anonamit.emptyjar.ui.glass.GlassSpace
 import com.anonamit.emptyjar.ui.glass.GlassTopBar
 import com.anonamit.emptyjar.ui.glass.PaperCard
 import com.anonamit.emptyjar.ui.glass.PaperTextField
-import com.anonamit.emptyjar.ui.glass.glassEnter
+import com.anonamit.emptyjar.ui.glass.paperInkColor
 import com.anonamit.emptyjar.ui.glass.paperUnfold
+import com.anonamit.emptyjar.ui.theme.EJIconSize
+import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.util.formatNoteDate
 import java.time.LocalDate
 
 private val moods = listOf("😊", "🥰", "😂", "😌", "🎉", "💪", "🌟", "❤️")
 
 /**
- * One slip, unfolded (Liquid Glass): the paper opens from its top edge
- * as if just pulled from the jar, editable in place, with glass mood
- * chips and actions below. Edit/delete/seal behaviour matches v1.
+ * One memory, unfolded (v3): the paper slip opens from its top edge
+ * as if just pulled from the jar, editable in place. Sealed slips
+ * stay folded — no text renders. Edit/delete/seal behaviour matches
+ * v1/v2; deletion always confirms.
  */
 @Composable
 fun NoteDetailScreen(
@@ -93,95 +95,92 @@ fun NoteDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = GlassSpace.screen)
+                .padding(horizontal = EJSpace.screen)
         ) {
-            Spacer(Modifier.height(10.dp))
-            GlassTopBar(title = "Your slip", onBack = onBack)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(EJSpace.xs))
+            GlassTopBar(title = "Memory", onBack = onBack)
+            Spacer(Modifier.height(EJSpace.lg))
 
             val current = note
             if (current == null) {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "This slip could not be found.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                Text(
+                    "This slip could not be found.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 return@Column
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.glassEnter(reducedMotion = reducedMotion)
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     formatNoteDate(current.createdAt),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (!current.mood.isNullOrBlank() && !sealed) {
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.size(EJSpace.xs))
                     Text(
                         text = current.mood,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.bodyLarge
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(EJSpace.sm))
 
-            // The unfolded slip.
-            PaperCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .paperUnfold(reducedMotion = reducedMotion, delayMillis = 50),
-                tiltDegrees = -0.5f
-            ) {
-                if (sealed) {
+            if (sealed) {
+                // Folded paper: date and lock only, nothing leaks.
+                FoldedPaperCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .paperUnfold(reducedMotion = reducedMotion, delayMillis = 40)
+                ) {
                     Column {
                         Icon(
                             Icons.Filled.Lock,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(EJIconSize.lg)
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(EJSpace.sm))
                         Text(
-                            "Sealed in the jar. You will read this when you break it.",
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = FontFamily.Serif
-                            ),
+                            "Sealed in the jar",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = paperInkColor()
+                        )
+                        Spacer(Modifier.height(EJSpace.xxs))
+                        Text(
+                            "You will read this when you break the jar.",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
+                }
+            } else {
+                PaperCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .paperUnfold(reducedMotion = reducedMotion, delayMillis = 40)
+                ) {
                     PaperTextField(
                         value = text,
                         onValueChange = { text = it },
                         placeholder = "Write it like you would on paper…",
-                        minHeightDp = 150
+                        minHeightDp = 180
                     )
                 }
-            }
 
-            if (!sealed) {
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(EJSpace.xl))
                 Text(
-                    "How did it feel?",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.glassEnter(
-                        delayMillis = 120,
-                        reducedMotion = reducedMotion
-                    )
+                    "Mood",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EJSpace.xs))
                 Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .glassEnter(delayMillis = 150, reducedMotion = reducedMotion)
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     moods.forEach { m ->
                         GlassChip(
@@ -193,7 +192,7 @@ fun NoteDetailScreen(
                     }
                 }
 
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(EJSpace.xxl))
                 GlassButton(
                     text = "Save changes",
                     icon = Icons.Filled.Check,
@@ -204,24 +203,24 @@ fun NoteDetailScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(EJSpace.sm))
                 GlassButton(
                     text = "Remove this slip",
-                    icon = Icons.Filled.Delete,
                     primary = false,
-                    danger = false,
+                    danger = true,
                     onClick = { confirmDelete = true },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(EJSpace.xl))
         }
     }
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(EJRadius.lg),
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("Remove this slip?") },
             text = { Text("It will be gone from the jar for good.") },
             confirmButton = {
@@ -229,7 +228,9 @@ fun NoteDetailScreen(
                     note?.let { viewModel.deleteNote(it) }
                     confirmDelete = false
                     onBack()
-                }) { Text("Remove") }
+                }) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("Keep it") }

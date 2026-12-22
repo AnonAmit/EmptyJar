@@ -4,21 +4,16 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +21,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -42,10 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -57,42 +50,48 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
+import com.anonamit.emptyjar.ui.components.EJGroupedList
+import com.anonamit.emptyjar.ui.components.EJListRow
+import com.anonamit.emptyjar.ui.components.EJRowSeparator
+import com.anonamit.emptyjar.ui.components.EJSectionGap
+import com.anonamit.emptyjar.ui.components.EJSwitchRow
+import com.anonamit.emptyjar.ui.components.JarRendererInfo
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
-import com.anonamit.emptyjar.ui.glass.GlassButton
-import com.anonamit.emptyjar.ui.glass.GlassCard
 import com.anonamit.emptyjar.ui.glass.GlassSegmentedControl
-import com.anonamit.emptyjar.ui.glass.GlassSpace
-import com.anonamit.emptyjar.ui.glass.GlassTopBar
-import com.anonamit.emptyjar.ui.glass.glassAccentSoft
-import com.anonamit.emptyjar.ui.glass.glassEnter
+import com.anonamit.emptyjar.ui.theme.AppearanceMode
+import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.util.ShareUtils
 import com.anonamit.emptyjar.util.formatLastSync
 import com.anonamit.emptyjar.util.formatNoteDate
 import com.anonamit.emptyjar.util.formatShortDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * Settings (Liquid Glass): grouped glass sections over the ambient
- * scene — the jar, the new Experience controls (haptics, sound,
- * reduced motion, jar quality), Drive backup with every sync state,
- * the daily reminder, export, jar tools, and about. All behaviour
- * matches v1; Experience binds to the new settings fields.
+ * Settings (v3): compact grouped native list — section headers,
+ * hairline separators, elegant switches, glass segmented controls,
+ * native date/time pickers. Top-level screen: no back button.
+ *
+ * Every v1/v2 setting is preserved: break day, seal, haptics, sound,
+ * reduced motion, jar quality, Drive backup (all sync states),
+ * daily reminder, export, fresh jar, about. New: Appearance
+ * (System/Light/Dark) and a Developer section at the bottom holding
+ * the renderer indicator and the test-break action. Destructive
+ * actions confirm first; the archive is always preserved.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: JarViewModel,
-    onBack: () -> Unit,
     onTestBreak: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -103,6 +102,8 @@ fun SettingsScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var confirmNewJar by remember { mutableStateOf(false) }
+    var confirmTestBreak by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -136,149 +137,162 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = GlassSpace.screen)
+                .padding(horizontal = EJSpace.screen)
         ) {
-            Spacer(Modifier.height(10.dp))
-            GlassTopBar(title = "Settings", onBack = onBack)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(EJSpace.md))
+            Text(
+                "Settings",
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(EJSpace.lg))
 
             val s = settings
             if (s == null) {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "Loading…",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                Text(
+                    "Loading…",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 return@Column
             }
 
-            // --- The jar ---
-            SettingsSection(
-                title = "The jar",
-                reducedMotion = reducedMotion
+            // --- Appearance ---
+            EJGroupedList(
+                title = "Appearance",
+                footer = "System follows your phone's light or dark setting."
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SettingIcon(Icons.Filled.CalendarMonth)
-                    Spacer(Modifier.size(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Break day: ${formatShortDate(s.breakDate)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            "On this day you can break the jar and read the whole year.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                EJListRow(
+                    title = "Appearance",
+                    icon = Icons.Filled.Contrast,
+                    subtitle = when (s.appearanceMode) {
+                        AppearanceMode.LIGHT -> "Always light"
+                        AppearanceMode.DARK -> "Always dark"
+                        else -> "Matches your phone"
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                GlassButton(
-                    text = "Change break day",
-                    primary = false,
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(8.dp))
-                SettingRow(
-                    icon = Icons.Filled.Lock,
+                Box(
+                    modifier = Modifier.padding(
+                        start = EJSpace.md,
+                        end = EJSpace.md,
+                        bottom = EJSpace.md
+                    )
+                ) {
+                    GlassSegmentedControl(
+                        options = listOf(
+                            AppearanceMode.SYSTEM to "System",
+                            AppearanceMode.LIGHT to "Light",
+                            AppearanceMode.DARK to "Dark"
+                        ),
+                        selectedValue = s.appearanceMode,
+                        onSelect = { viewModel.setAppearanceMode(it) }
+                    )
+                }
+            }
+            EJSectionGap()
+
+            // --- The jar ---
+            EJGroupedList(
+                title = "The jar",
+                footer = "On break day you can break the jar and read the whole year."
+            ) {
+                EJListRow(
+                    title = "Break day",
+                    icon = Icons.Filled.CalendarMonth,
+                    value = formatShortDate(s.breakDate),
+                    chevron = true,
+                    onClick = { showDatePicker = true }
+                )
+                EJRowSeparator()
+                EJSwitchRow(
                     title = "Seal slips until break day",
-                    body = "Slips stay hidden until you break the jar, like the real thing.",
+                    icon = Icons.Filled.Lock,
+                    subtitle = "Slips stay hidden, like the real thing",
                     checked = s.sealNotes,
                     onCheckedChange = { viewModel.setSealNotes(it) }
                 )
             }
+            EJSectionGap()
 
-            // --- Experience (new in v2.0.0) ---
-            SettingsSection(
-                title = "Experience",
-                delayMillis = 60,
-                reducedMotion = reducedMotion
-            ) {
-                SettingRow(
-                    icon = Icons.Filled.Vibration,
+            // --- Experience ---
+            EJGroupedList(title = "Experience") {
+                EJSwitchRow(
                     title = "Haptics",
-                    body = "Feel slips clink, the lid pop, and the jar stir.",
+                    icon = Icons.Filled.Vibration,
+                    subtitle = "Feel slips clink and the lid pop",
                     checked = s.hapticsEnabled,
                     onCheckedChange = { viewModel.setHapticsEnabled(it) }
                 )
-                SettingRow(
-                    icon = Icons.Filled.VolumeUp,
+                EJRowSeparator()
+                EJSwitchRow(
                     title = "Sound",
-                    body = "Soft glass and paper sounds as you play with the jar.",
+                    icon = Icons.Filled.VolumeUp,
+                    subtitle = "Soft glass and paper sounds",
                     checked = s.soundEnabled,
                     onCheckedChange = { viewModel.setSoundEnabled(it) }
                 )
-                SettingRow(
-                    icon = Icons.Filled.Speed,
+                EJRowSeparator()
+                EJSwitchRow(
                     title = "Reduced motion",
-                    body = "Calmer glass: less drift, gentler springs, a still jar.",
+                    icon = Icons.Filled.Speed,
+                    subtitle = "Calmer movement, gentler springs",
                     checked = s.reducedMotion,
                     onCheckedChange = { viewModel.setReducedMotion(it) }
                 )
-                Spacer(Modifier.height(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SettingIcon(Icons.Filled.Tune)
-                    Spacer(Modifier.size(12.dp))
-                    Column {
-                        Text(
-                            "Jar quality",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            when (s.qualityMode) {
-                                "HIGH" -> "Richest glass, light, and physics."
-                                "BALANCED" -> "A smooth middle ground."
-                                "LITE" -> "Kindest to battery and older phones."
-                                else -> "The jar picks what your phone handles best."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                EJRowSeparator()
+                EJListRow(
+                    title = "Jar quality",
+                    icon = Icons.Filled.Tune,
+                    subtitle = when (s.qualityMode) {
+                        "HIGH" -> "Richest glass, light, and physics"
+                        "BALANCED" -> "A smooth middle ground"
+                        "LITE" -> "Kindest to battery and older phones"
+                        else -> "The jar picks what your phone handles best"
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-                GlassSegmentedControl(
-                    options = listOf(
-                        "AUTO" to "Auto",
-                        "HIGH" to "High",
-                        "BALANCED" to "Balanced",
-                        "LITE" to "Lite"
-                    ),
-                    selectedValue = s.qualityMode,
-                    onSelect = { viewModel.setQualityMode(it) }
                 )
+                Box(
+                    modifier = Modifier.padding(
+                        start = EJSpace.md,
+                        end = EJSpace.md,
+                        bottom = EJSpace.md
+                    )
+                ) {
+                    GlassSegmentedControl(
+                        options = listOf(
+                            "AUTO" to "Auto",
+                            "HIGH" to "High",
+                            "BALANCED" to "Balanced",
+                            "LITE" to "Lite"
+                        ),
+                        selectedValue = s.qualityMode,
+                        onSelect = { viewModel.setQualityMode(it) }
+                    )
+                }
             }
+            EJSectionGap()
 
             // --- Google Drive backup ---
-            SettingsSection(
+            EJGroupedList(
                 title = "Google Drive backup",
-                delayMillis = 120,
-                reducedMotion = reducedMotion
+                footer = "Backups go to your own Drive, in a folder only " +
+                    "EmptyJar can see. New phone? Sign in and everything comes back."
             ) {
-                DriveBackupContent(
+                DriveBackupRows(
                     syncState = syncState,
                     onSignIn = { signInLauncher.launch(viewModel.signInIntent()) },
                     onSyncNow = { viewModel.syncNow() },
                     onRestore = { viewModel.restoreFromDrive() },
-                    onSignOut = { viewModel.signOut() }
+                    onSignOut = { confirmSignOut = true }
                 )
             }
+            EJSectionGap()
 
             // --- Daily reminder ---
-            SettingsSection(
-                title = "Daily reminder",
-                delayMillis = 180,
-                reducedMotion = reducedMotion
-            ) {
-                SettingRow(
-                    icon = Icons.Filled.Notifications,
+            EJGroupedList(title = "Daily reminder") {
+                EJSwitchRow(
                     title = "Remind me every day",
-                    body = "A small nudge: \"What good happened today?\"",
+                    icon = Icons.Filled.Notifications,
+                    subtitle = "A small nudge: \"What good happened today?\"",
                     checked = s.reminderEnabled,
                     onCheckedChange = { enabled ->
                         if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -287,29 +301,27 @@ fun SettingsScreen(
                         viewModel.setReminder(enabled, s.reminderHour, s.reminderMinute)
                     }
                 )
-                Spacer(Modifier.height(12.dp))
-                GlassButton(
-                    text = "Reminder time: %02d:%02d".format(s.reminderHour, s.reminderMinute),
+                EJRowSeparator()
+                EJListRow(
+                    title = "Reminder time",
                     icon = Icons.Filled.Schedule,
-                    primary = false,
-                    onClick = { showTimePicker = true },
-                    modifier = Modifier.fillMaxWidth()
+                    value = LocalTime.of(s.reminderHour, s.reminderMinute)
+                        .format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)),
+                    chevron = true,
+                    onClick = { showTimePicker = true }
                 )
             }
+            EJSectionGap()
 
-            // --- Your slips (export) ---
-            SettingsSection(
-                title = "Your slips",
-                delayMillis = 240,
-                reducedMotion = reducedMotion
-            ) {
-                GlassButton(
-                    text = "Export slips as text",
+            // --- Your memories (export) ---
+            EJGroupedList(title = "Your memories") {
+                EJListRow(
+                    title = "Export as text",
                     icon = Icons.Filled.Download,
-                    primary = false,
+                    chevron = true,
                     onClick = {
                         val text = buildString {
-                            appendLine("My EmptyJar slips")
+                            appendLine("My EmptyJar memories")
                             appendLine()
                             notes.forEach { note ->
                                 appendLine("${formatNoteDate(note.createdAt)} ${note.mood ?: ""}")
@@ -317,15 +329,14 @@ fun SettingsScreen(
                                 appendLine()
                             }
                         }
-                        ShareUtils.shareText(context, "My EmptyJar slips", text)
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                        ShareUtils.shareText(context, "My EmptyJar memories", text)
+                    }
                 )
-                Spacer(Modifier.height(10.dp))
-                GlassButton(
-                    text = "Export slips as JSON",
+                EJRowSeparator()
+                EJListRow(
+                    title = "Export as JSON",
                     icon = Icons.Filled.Download,
-                    primary = false,
+                    chevron = true,
                     onClick = {
                         val json = buildString {
                             appendLine("[")
@@ -344,59 +355,65 @@ fun SettingsScreen(
                             appendLine("]")
                         }
                         ShareUtils.shareText(context, "EmptyJar export (JSON)", json)
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 )
             }
+            EJSectionGap()
 
-            // --- Jar tools ---
-            SettingsSection(
-                title = "Jar tools",
-                delayMillis = 300,
-                reducedMotion = reducedMotion
+            // --- Jar management ---
+            EJGroupedList(
+                title = "Jar management",
+                footer = "A fresh jar sets the next break day to January 1 " +
+                    "and seals again. Your memories are kept under their year."
             ) {
-                GlassButton(
-                    text = "Break the jar now (test)",
-                    icon = Icons.Filled.Celebration,
-                    primary = false,
-                    onClick = {
-                        viewModel.breakJar()
-                        onTestBreak()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                GlassButton(
-                    text = "Start a fresh jar",
+                EJListRow(
+                    title = "Start a fresh jar",
                     icon = Icons.Filled.RestartAlt,
-                    primary = false,
-                    onClick = { confirmNewJar = true },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "A fresh jar sets the next break day to January 1. Old slips stay saved under their year.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    chevron = true,
+                    onClick = { confirmNewJar = true }
                 )
             }
+            EJSectionGap()
 
             // --- About ---
-            SettingsSection(
-                title = "About",
-                delayMillis = 360,
-                reducedMotion = reducedMotion
-            ) {
-                Text(
-                    "EmptyJar is a small jar for good days. Write one good thing every day, " +
-                        "watch the jar fill, break it next year, and read your year back. " +
+            EJGroupedList(title = "About") {
+                EJListRow(
+                    title = "EmptyJar",
+                    subtitle = "One good thing every day, one jar a year. " +
                         "Made by Amit Sahani. Open source from India.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    value = "3.0.0"
+                )
+            }
+            EJSectionGap()
+
+            // --- Developer ---
+            EJGroupedList(
+                title = "Developer",
+                footer = "Test break marks this year's jar as opened. " +
+                    "Your memories are not deleted."
+            ) {
+                EJListRow(
+                    title = "Renderer",
+                    icon = Icons.Filled.Tune,
+                    subtitle = JarRendererInfo.rendererLabel()
+                )
+                EJRowSeparator()
+                EJListRow(
+                    title = "Quality mode",
+                    icon = Icons.Filled.Speed,
+                    value = s.qualityMode.lowercase()
+                        .replaceFirstChar { it.uppercase() }
+                )
+                EJRowSeparator()
+                EJListRow(
+                    title = "Break the jar now (test)",
+                    icon = Icons.Filled.Celebration,
+                    chevron = true,
+                    onClick = { confirmTestBreak = true }
                 )
             }
 
-            Spacer(Modifier.height(GlassSpace.navClearance))
+            Spacer(Modifier.height(EJSpace.navClearance))
         }
     }
 
@@ -436,7 +453,8 @@ fun SettingsScreen(
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(EJRadius.lg),
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("Reminder time") },
             text = { TimePicker(state = timeState) },
             confirmButton = {
@@ -459,12 +477,13 @@ fun SettingsScreen(
     if (confirmNewJar) {
         AlertDialog(
             onDismissRequest = { confirmNewJar = false },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(EJRadius.lg),
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("Start a fresh jar?") },
             text = {
                 Text(
                     "The break day moves to next January 1 and the jar seals again. " +
-                        "Your slips are not deleted."
+                        "Your memories are not deleted — they stay saved under their year."
                 )
             },
             confirmButton = {
@@ -478,201 +497,136 @@ fun SettingsScreen(
             }
         )
     }
-}
 
-@Composable
-private fun SettingsSection(
-    title: String,
-    delayMillis: Int = 0,
-    reducedMotion: Boolean = false,
-    content: @Composable ColumnScopeContent.() -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassEnter(delayMillis = delayMillis, reducedMotion = reducedMotion)
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
-        )
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(content = content)
-        }
-        Spacer(Modifier.height(26.dp))
-    }
-}
-
-/** Alias so section content reads like a plain Column. */
-private typealias ColumnScopeContent = androidx.compose.foundation.layout.ColumnScope
-
-@Composable
-private fun SettingIcon(icon: ImageVector) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(glassAccentSoft()),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
+    if (confirmTestBreak) {
+        AlertDialog(
+            onDismissRequest = { confirmTestBreak = false },
+            shape = RoundedCornerShape(EJRadius.lg),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Break the jar now?") },
+            text = {
+                Text(
+                    "This marks this year's jar as opened, like break day arrived. " +
+                        "Your memories are not deleted."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmTestBreak = false
+                    viewModel.breakJar()
+                    onTestBreak()
+                }) { Text("Break it") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmTestBreak = false }) { Text("Cancel") }
+            }
         )
     }
-}
 
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    title: String,
-    body: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(role = Role.Switch) { onCheckedChange(!checked) }
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SettingIcon(icon)
-        Spacer(Modifier.size(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.size(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary
-            )
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            shape = RoundedCornerShape(EJRadius.lg),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Sign out of Drive backup?") },
+            text = {
+                Text(
+                    "Backups stop until you sign in again. " +
+                        "Your memories stay on this phone and in your Drive."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    viewModel.signOut()
+                }) {
+                    Text("Sign out", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") }
+            }
         )
     }
 }
 
+/** Drive backup rows for every sync state (behaviour unchanged). */
 @Composable
-private fun DriveBackupContent(
+private fun DriveBackupRows(
     syncState: SyncUiState,
     onSignIn: () -> Unit,
     onSyncNow: () -> Unit,
     onRestore: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    Column {
-        if (!syncState.isSignedIn) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingIcon(Icons.Filled.CloudUpload)
-                Spacer(Modifier.size(12.dp))
-                Text(
-                    "Your jar, safe in your Drive",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(Modifier.height(8.dp))
+    if (!syncState.isSignedIn) {
+        EJListRow(
+            title = "Sign in with Google",
+            icon = Icons.Filled.CloudUpload,
+            subtitle = syncState.errorMessage
+                ?: "Back up your jar to your own Drive",
+            chevron = true,
+            onClick = onSignIn
+        )
+        if (syncState.errorMessage != null) {
             Text(
-                "Your slips back up to your own Google Drive. " +
-                    "New phone? Sign in and everything comes back.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val signInError = syncState.errorMessage
-            if (signInError != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    signInError,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
+                syncState.errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    start = EJSpace.md,
+                    end = EJSpace.md,
+                    bottom = EJSpace.md
                 )
-            }
-            Spacer(Modifier.height(14.dp))
-            GlassButton(
-                text = "Sign in with Google",
-                icon = Icons.Filled.CloudDone,
-                onClick = onSignIn,
-                modifier = Modifier.fillMaxWidth()
             )
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingIcon(Icons.Filled.CloudDone)
-                Spacer(Modifier.size(12.dp))
-                Text(
-                    syncState.signedInEmail ?: "",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+        }
+        return
+    }
+
+    val syncing = syncState.phase == SyncUiState.Phase.Syncing
+    val statusText = when (syncState.phase) {
+        SyncUiState.Phase.Syncing -> "Syncing…"
+        SyncUiState.Phase.NeedsAuth ->
+            syncState.errorMessage ?: "Google needs your OK to finish syncing."
+        SyncUiState.Phase.Error ->
+            syncState.errorMessage ?: "Sync didn't finish."
+        else -> syncState.lastSyncAt?.let { "Last synced ${formatLastSync(it)}" }
+            ?: "Not synced yet"
+    }
+    EJListRow(
+        title = syncState.signedInEmail ?: "",
+        icon = Icons.Filled.CloudDone,
+        subtitle = statusText,
+        trailing = {
+            if (syncing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            val statusText = when (syncState.phase) {
-                SyncUiState.Phase.Syncing -> "Syncing…"
-                SyncUiState.Phase.NeedsAuth ->
-                    syncState.errorMessage ?: "Google needs your OK to finish syncing."
-                SyncUiState.Phase.Error ->
-                    syncState.errorMessage ?: "Sync didn't finish."
-                else -> syncState.lastSyncAt?.let { "Last synced ${formatLastSync(it)}" }
-                    ?: "Not synced yet"
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (syncState.phase == SyncUiState.Phase.Syncing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Text(
-                    statusText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (syncState.phase == SyncUiState.Phase.Error) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            GlassButton(
-                text = "Sync now",
-                icon = Icons.Filled.Sync,
-                enabled = syncState.phase != SyncUiState.Phase.Syncing,
-                onClick = onSyncNow,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(10.dp))
-            GlassButton(
-                text = "Restore from Drive",
-                icon = Icons.Filled.Refresh,
-                primary = false,
-                enabled = syncState.phase != SyncUiState.Phase.Syncing,
-                onClick = onRestore,
-                modifier = Modifier.fillMaxWidth()
-            )
-            TextButton(
-                onClick = onSignOut,
-                modifier = Modifier.align(Alignment.End)
-            ) {
-                Text("Sign out")
             }
         }
-    }
+    )
+    EJRowSeparator()
+    EJListRow(
+        title = "Sync now",
+        icon = Icons.Filled.Sync,
+        chevron = true,
+        enabled = !syncing,
+        onClick = onSyncNow
+    )
+    EJRowSeparator()
+    EJListRow(
+        title = "Restore from Drive",
+        icon = Icons.Filled.Refresh,
+        chevron = true,
+        enabled = !syncing,
+        onClick = onRestore
+    )
+    EJRowSeparator()
+    EJListRow(
+        title = "Sign out",
+        destructive = true,
+        onClick = onSignOut
+    )
 }
