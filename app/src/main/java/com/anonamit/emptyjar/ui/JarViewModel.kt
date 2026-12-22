@@ -17,6 +17,7 @@ import com.anonamit.emptyjar.sync.SyncManager
 import com.anonamit.emptyjar.sync.SyncUiState
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.common.api.ApiException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -49,6 +50,23 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
             SharingStarted.WhileSubscribed(5_000),
             StatsCalculator.compute(emptyList(), currentYear)
         )
+
+    /**
+     * Set when a memory was just saved from the editor; JarHome collects
+     * it and drops the new slip into the jar, then calls [consumeJarDrop].
+     * (The old count-rise detection missed drops because Home is disposed
+     * while the editor is on top.)
+     */
+    private val _pendingJarDrop = MutableStateFlow(false)
+    val pendingJarDrop: StateFlow<Boolean> = _pendingJarDrop
+
+    fun onMemorySaved() {
+        _pendingJarDrop.value = true
+    }
+
+    fun consumeJarDrop() {
+        _pendingJarDrop.value = false
+    }
 
     /** Google Drive backup state for Settings + the home sync chip. */
     val syncState: StateFlow<SyncUiState> = syncManager.state
@@ -127,6 +145,15 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
             settingsStore.setQualityMode(mode)
             scheduleAutoSync()
         }
+    }
+
+    /** Appearance (SYSTEM/LIGHT/DARK). Device-local: no Drive sync. */
+    fun setAppearanceMode(mode: String) {
+        viewModelScope.launch { settingsStore.setAppearanceMode(mode) }
+    }
+
+    fun markJarHintsSeen() {
+        viewModelScope.launch { settingsStore.setHasSeenJarHints(true) }
     }
 
     fun setReminder(enabled: Boolean, hour: Int, minute: Int) {
