@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,19 +32,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.anonamit.emptyjar.ui.theme.Amber
-import com.anonamit.emptyjar.ui.theme.AmberDark
-import com.anonamit.emptyjar.ui.theme.AmberDarker
-import com.anonamit.emptyjar.ui.theme.AmberSoft
-import com.anonamit.emptyjar.ui.theme.InkDeep
-import com.anonamit.emptyjar.ui.theme.NightAmber
+import com.anonamit.emptyjar.ui.theme.EJIconSize
+import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.theme.EJTouchTarget
 
 /**
- * Glass actions: primary buttons carry a warm amber gradient under a
- * glass rim; secondary buttons are clear glass. All press with a spring
- * scale, keep 48dp+ touch targets, and expose proper semantics.
+ * Actions (v3). Primary = solid ice blue. Secondary = solid neutral
+ * surface with a hairline edge. Danger = system red. Glass is kept
+ * for floating/contextual controls (icon buttons, segmented track),
+ * not for every button on the screen. All targets are 48dp+.
  */
 
 @Composable
@@ -55,54 +56,41 @@ fun GlassButton(
     enabled: Boolean = true,
     danger: Boolean = false
 ) {
-    val dark = isGlassDark()
-    val palette = glassPalette()
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(GlassRadius.button)
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = RoundedCornerShape(EJRadius.md)
+    val scheme = MaterialTheme.colorScheme
 
-    val backgroundBrush: Brush = when {
-        !enabled -> Brush.verticalGradient(
-            listOf(
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            )
-        )
-        danger -> Brush.verticalGradient(
-            listOf(Color(0xFFC2452F), Color(0xFF9E3524))
-        )
-        primary && dark -> Brush.verticalGradient(listOf(NightAmber, Amber))
-        primary -> Brush.verticalGradient(listOf(AmberDark, AmberDarker))
-        else -> Brush.verticalGradient(listOf(palette.lightTop, palette.lightBottom))
+    val background = when {
+        !enabled -> scheme.onSurface.copy(alpha = 0.08f)
+        danger && primary -> scheme.error
+        primary -> scheme.primary
+        else -> scheme.surface
     }
     val contentColor = when {
-        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-        danger -> Color.White
-        primary && dark -> InkDeep
-        primary -> Color.White
-        else -> MaterialTheme.colorScheme.onSurface
+        !enabled -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
+        danger && !primary -> scheme.error
+        primary -> scheme.onPrimary
+        else -> scheme.onSurface
+    }
+    val pressedOverlay = when {
+        !enabled -> Color.Transparent
+        primary -> Color.Black.copy(alpha = if (pressed) 0.12f else 0f)
+        else -> scheme.onSurface.copy(alpha = if (pressed) 0.06f else 0f)
+    }
+
+    var buttonModifier = modifier
+        .heightIn(min = 52.dp)
+        .glassPressScale(interactionSource)
+        .clip(shape)
+        .background(background)
+        .background(pressedOverlay)
+    if (!primary && enabled) {
+        buttonModifier = buttonModifier.border(1.dp, scheme.outlineVariant, shape)
     }
 
     Box(
-        modifier = modifier
-            .heightIn(min = 54.dp)
-            .glassPressScale(interactionSource)
-            .shadow(
-                elevation = if (enabled) 10.dp else 2.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = palette.shadow,
-                spotColor = palette.shadow
-            )
-            .clip(shape)
-            .background(backgroundBrush)
-            .background(if (primary || danger) Color.Transparent else palette.base)
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(palette.borderTop, palette.borderBottom)
-                ),
-                shape = shape
-            )
+        modifier = buttonModifier
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -110,7 +98,7 @@ fun GlassButton(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 22.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -119,7 +107,7 @@ fun GlassButton(
                     imageVector = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(EJIconSize.md)
                 )
                 Spacer(Modifier.width(8.dp))
             }
@@ -132,7 +120,7 @@ fun GlassButton(
     }
 }
 
-/** Round glass icon button (48dp target). */
+/** Round glass icon button for toolbars and floating controls (48dp). */
 @Composable
 fun GlassIconButton(
     icon: ImageVector,
@@ -144,6 +132,7 @@ fun GlassIconButton(
 ) {
     val palette = glassPalette()
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
         selected -> MaterialTheme.colorScheme.primary
@@ -151,10 +140,10 @@ fun GlassIconButton(
     }
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(EJTouchTarget.min)
             .glassPressScale(interactionSource, GlassMotion.PRESS_SCALE_STRONG)
             .shadow(
-                elevation = 8.dp,
+                elevation = 6.dp,
                 shape = CircleShape,
                 clip = false,
                 ambientColor = palette.shadow,
@@ -164,6 +153,9 @@ fun GlassIconButton(
             .background(palette.base)
             .background(
                 Brush.verticalGradient(listOf(palette.lightTop, palette.lightBottom))
+            )
+            .background(
+                if (pressed) palette.highlight else Color.Transparent
             )
             .border(
                 width = 1.dp,
@@ -192,8 +184,9 @@ fun GlassIconButton(
 }
 
 /**
- * A glass chip. Pass [onClick] for an actionable chip; omit it for a
- * read-only stat chip. [selected] tints it amber (mood picker, filters).
+ * A quiet chip: solid muted fill, ice-blue tint when selected.
+ * Pass [onClick] for an actionable chip (48dp target); omit it for a
+ * read-only label. Prefer plain quiet text over chips for stats.
  */
 @Composable
 fun GlassChip(
@@ -203,45 +196,22 @@ fun GlassChip(
     selected: Boolean = false,
     onClick: (() -> Unit)? = null
 ) {
-    val palette = glassPalette()
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(GlassRadius.chip)
+    val shape = RoundedCornerShape(EJRadius.pill)
+    val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-        } else {
-            palette.base
-        },
-        animationSpec = GlassMotion.enterSpring(),
+        targetValue = if (selected) scheme.primaryContainer else scheme.surfaceVariant,
+        animationSpec = GlassMotion.sheetSpring(),
         label = "chipBg"
     )
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    val borderColor = if (selected) scheme.primary.copy(alpha = 0.45f) else Color.Transparent
 
     var boxModifier = modifier
-        .heightIn(min = if (onClick != null) 48.dp else 38.dp)
-        .shadow(
-            elevation = 6.dp,
-            shape = shape,
-            clip = false,
-            ambientColor = palette.shadow,
-            spotColor = palette.shadow
-        )
+        .heightIn(min = if (onClick != null) EJTouchTarget.min else 36.dp)
         .clip(shape)
         .background(bg)
-        .background(
-            Brush.verticalGradient(listOf(palette.lightTop, palette.lightBottom))
-        )
-        .border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
-                listOf(palette.borderTop, palette.borderBottom)
-            ),
-            shape = shape
-        )
+        .border(1.dp, borderColor, shape)
     if (onClick != null) {
         boxModifier = boxModifier
             .glassPressScale(interactionSource)
@@ -251,10 +221,11 @@ fun GlassChip(
                 role = Role.Button,
                 onClick = onClick
             )
+            .semantics { this.selected = selected }
     }
 
     Box(
-        modifier = boxModifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier = boxModifier.padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +234,7 @@ fun GlassChip(
                     imageVector = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(EJIconSize.sm)
                 )
                 Spacer(Modifier.width(6.dp))
             }
@@ -277,8 +248,10 @@ fun GlassChip(
 }
 
 /**
- * Segmented glass control (quality mode in Settings). The selected
- * segment fills with warm amber; labels stay readable in both themes.
+ * Segmented control on a glass track (appearance, jar quality).
+ * The selected segment is a solid raised surface — iOS-style — with
+ * the selection gliding on a spring. Labels stay readable in both
+ * themes; the accent is not spent here.
  */
 @Composable
 fun GlassSegmentedControl(
@@ -288,28 +261,25 @@ fun GlassSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val dark = isGlassDark()
+    val scheme = MaterialTheme.colorScheme
     GlassPill(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(5.dp)
+        contentPadding = PaddingValues(4.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             options.forEach { (value, label) ->
                 val selected = value == selectedValue
                 val segmentBg by animateColorAsState(
-                    targetValue = if (selected) {
-                        if (dark) NightAmber else AmberDark
-                    } else {
-                        Color.Transparent
+                    targetValue = when {
+                        !selected -> Color.Transparent
+                        dark -> Color(0xFF3A3A3E)
+                        else -> Color.White
                     },
                     animationSpec = GlassMotion.sheetSpring(),
                     label = "segmentBg"
                 )
                 val segmentFg by animateColorAsState(
-                    targetValue = if (selected) {
-                        if (dark) InkDeep else Color.White
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
                     animationSpec = GlassMotion.sheetSpring(),
                     label = "segmentFg"
                 )
@@ -317,9 +287,16 @@ fun GlassSegmentedControl(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = EJTouchTarget.min)
                         .glassPressScale(interactionSource)
-                        .clip(RoundedCornerShape(GlassRadius.pill))
+                        .shadow(
+                            elevation = if (selected) 3.dp else 0.dp,
+                            shape = RoundedCornerShape(EJRadius.pill),
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.12f),
+                            spotColor = Color.Black.copy(alpha = 0.12f)
+                        )
+                        .clip(RoundedCornerShape(EJRadius.pill))
                         .background(segmentBg)
                         .clickable(
                             interactionSource = interactionSource,
@@ -328,8 +305,8 @@ fun GlassSegmentedControl(
                             onClick = { onSelect(value) }
                         )
                         .semantics {
-                            contentDescription = "$label quality" +
-                                if (selected) ", selected" else ""
+                            contentDescription = label
+                            this.selected = selected
                         }
                         .padding(horizontal = 6.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
@@ -345,12 +322,10 @@ fun GlassSegmentedControl(
     }
 }
 
-/** Amber tint used for small selected accents (dots, highlights). */
+/** Ice-blue accent (legacy helper name). */
 @Composable
-fun glassAccent(): Color =
-    if (isGlassDark()) NightAmber else AmberDark
+fun glassAccent(): Color = MaterialTheme.colorScheme.primary
 
-/** Soft amber fill for highlights behind icons. */
+/** Soft ice-blue fill for selected accents (legacy helper name). */
 @Composable
-fun glassAccentSoft(): Color =
-    if (isGlassDark()) AmberSoft.copy(alpha = 0.22f) else AmberSoft.copy(alpha = 0.45f)
+fun glassAccentSoft(): Color = MaterialTheme.colorScheme.primaryContainer
