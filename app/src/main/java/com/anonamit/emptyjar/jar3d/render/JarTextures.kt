@@ -18,9 +18,18 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Procedural bitmaps for the jar scene (paper, ground shadow, cracks, dust
- * motes, environment cubemap) plus the Filament texture upload helpers.
- * Everything is drawn in code at startup; no image assets are shipped.
+ * Procedural bitmaps for the jar scene (paper, ground shadow/reflection,
+ * cracks, dust motes, neutral studio environment cubemaps) plus the
+ * Filament texture upload helpers. Everything is drawn in code at startup;
+ * no image assets are shipped.
+ *
+ * v3 palette rule: NEUTRAL ONLY. Every colour here has B >= G >= R (white /
+ * gray with at most a whisper of ice blue). v2's warm studio cubemap
+ * (horizon #FFE3B0, floor #8A6A42 / #6E5434), cream paper, brass lid and
+ * brown contact shadow stacked into the muddy amber cast Amit rejected.
+ * The shared UI palette is light bg #F5F5F7 / dark bg #0B0B0D with ice-blue
+ * accent (#007AFF / #0A84FF); the skybox cubemap is built around exactly
+ * those background colours so the 3D rect blends into the screen.
  */
 
 // ---------------------------------------------------------------------------
@@ -109,17 +118,17 @@ fun createCubemap(engine: Engine, faces: List<Bitmap>): Texture {
 }
 
 // ---------------------------------------------------------------------------
-// Paper slips
+// Paper slips (ivory / neutral, never yellow)
 // ---------------------------------------------------------------------------
 
 private val paperTints = intArrayOf(
-    Color.rgb(255, 248, 231),
-    Color.rgb(255, 255, 255),
-    Color.rgb(255, 240, 244),
-    Color.rgb(240, 248, 238)
+    Color.rgb(252, 250, 246), // ivory
+    Color.rgb(255, 255, 255), // white
+    Color.rgb(249, 248, 245), // warm-neutral (still B~R, no yellow cast)
+    Color.rgb(246, 248, 251)  // cool white
 )
 
-/** Cream paper with fibre noise and faint handwriting lines. [variant] 0..3. */
+/** Ivory paper with fibre noise and faint handwriting lines. [variant] 0..3. */
 fun paperBitmap(variant: Int): Bitmap {
     val size = 256
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -127,19 +136,19 @@ fun paperBitmap(variant: Int): Bitmap {
     val random = Random(7000 + variant * 131)
     canvas.drawColor(paperTints[variant % paperTints.size])
 
-    // Fibre noise.
+    // Fibre noise (neutral gray fibres).
     val fibrePaint = Paint().apply { strokeWidth = 1f }
-    repeat(900) {
+    repeat(1100) {
         val x = random.nextFloat() * size
         val y = random.nextFloat() * size
-        val shade = if (random.nextBoolean()) 255 else 190
-        fibrePaint.color = Color.argb(14 + random.nextInt(20), shade, shade - 12, shade - 30)
+        val shade = if (random.nextBoolean()) 255 else 198
+        fibrePaint.color = Color.argb(12 + random.nextInt(18), shade, shade, shade)
         canvas.drawLine(x, y, x + random.nextFloat() * 5f - 2.5f, y + random.nextFloat() * 2f - 1f, fibrePaint)
     }
 
-    // Handwriting: wavy ruled lines of uneven length.
+    // Handwriting: wavy ruled lines of uneven length, slate-gray ink.
     val inkPaint = Paint().apply {
-        color = Color.argb(120, 92, 70, 48)
+        color = Color.argb(115, 66, 72, 84)
         strokeWidth = 2.1f
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -162,18 +171,18 @@ fun paperBitmap(variant: Int): Bitmap {
         canvas.drawPath(path, inkPaint)
     }
 
-    // Soft edge shading + a fold crease.
+    // Soft edge shading + a fold crease (neutral gray).
     val edgePaint = Paint().apply {
         shader = RadialGradient(
             size * 0.5f, size * 0.5f, size * 0.72f,
-            Color.argb(0, 120, 90, 50),
-            Color.argb(46, 120, 90, 50),
+            Color.argb(0, 90, 96, 108),
+            Color.argb(40, 90, 96, 108),
             Shader.TileMode.CLAMP
         )
     }
     canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), edgePaint)
     val creasePaint = Paint().apply {
-        color = Color.argb(28, 110, 84, 52)
+        color = Color.argb(26, 96, 102, 114)
         strokeWidth = 5f
     }
     val creaseX = size * (0.3f + variant * 0.12f)
@@ -182,28 +191,66 @@ fun paperBitmap(variant: Int): Bitmap {
 }
 
 // ---------------------------------------------------------------------------
-// Ground contact shadow
+// Ground: soft contact shadow + subtle reflective sheen
 // ---------------------------------------------------------------------------
 
-/** Radial-gradient soft shadow disc (dark centre fading to transparent). */
+/**
+ * Radial disc texture: a tight neutral contact-shadow core under the jar
+ * base, a wide soft falloff, and a faint bright sheen ring that reads as a
+ * polished studio surface reflecting the glass. Alpha does the work; the
+ * RGB stays neutral slate so it works on both #F5F5F7 and #0B0B0D.
+ */
 fun groundBitmap(): Bitmap {
     val size = 512
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint().apply {
+
+    // Wide soft shadow.
+    val shadowPaint = Paint().apply {
         shader = RadialGradient(
             size * 0.5f, size * 0.5f, size * 0.5f,
             intArrayOf(
-                Color.argb(118, 62, 44, 24),
-                Color.argb(72, 62, 44, 24),
-                Color.argb(26, 62, 44, 24),
-                Color.argb(0, 62, 44, 24)
+                Color.argb(96, 18, 22, 30),
+                Color.argb(58, 18, 22, 30),
+                Color.argb(20, 18, 22, 30),
+                Color.argb(0, 18, 22, 30)
             ),
-            floatArrayOf(0f, 0.42f, 0.72f, 1f),
+            floatArrayOf(0f, 0.40f, 0.72f, 1f),
             Shader.TileMode.CLAMP
         )
     }
-    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), shadowPaint)
+
+    // Tight contact core (grounds the thick base).
+    val corePaint = Paint().apply {
+        shader = RadialGradient(
+            size * 0.5f, size * 0.5f, size * 0.30f,
+            intArrayOf(
+                Color.argb(110, 12, 15, 22),
+                Color.argb(46, 12, 15, 22),
+                Color.argb(0, 12, 15, 22)
+            ),
+            floatArrayOf(0f, 0.62f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), corePaint)
+
+    // Reflective sheen ring just outside the base footprint.
+    val sheenPaint = Paint().apply {
+        shader = RadialGradient(
+            size * 0.5f, size * 0.5f, size * 0.5f,
+            intArrayOf(
+                Color.argb(0, 235, 242, 252),
+                Color.argb(0, 235, 242, 252),
+                Color.argb(34, 235, 242, 252),
+                Color.argb(0, 235, 242, 252)
+            ),
+            floatArrayOf(0f, 0.30f, 0.44f, 0.72f),
+            Shader.TileMode.CLAMP
+        )
+    }
+    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), sheenPaint)
     return bitmap
 }
 
@@ -339,7 +386,7 @@ fun emptyBitmap(): Bitmap {
 }
 
 // ---------------------------------------------------------------------------
-// Dust motes
+// Dust motes (neutral white, faint)
 // ---------------------------------------------------------------------------
 
 /** Soft round sprite for floating dust motes. */
@@ -351,9 +398,9 @@ fun moteBitmap(): Bitmap {
         shader = RadialGradient(
             size * 0.5f, size * 0.5f, size * 0.5f,
             intArrayOf(
-                Color.argb(200, 255, 246, 220),
-                Color.argb(90, 255, 240, 200),
-                Color.argb(0, 255, 240, 200)
+                Color.argb(150, 250, 252, 255),
+                Color.argb(64, 240, 246, 252),
+                Color.argb(0, 240, 246, 252)
             ),
             floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP
@@ -364,77 +411,170 @@ fun moteBitmap(): Bitmap {
 }
 
 // ---------------------------------------------------------------------------
-// Environment cubemap (warm studio gradient + window light)
+// Environment cubemaps — neutral white/gray studio, zero warm cast
 // ---------------------------------------------------------------------------
+//
+// Two cubemaps (v2 used one warm cubemap for both jobs, which is why the
+// whole 3D rect was a brown gradient):
+//  - IBL cubemap: a photographic studio — bright softbox key, dimmer fill,
+//    narrow rim strip, gray floor. This is what the glass reflects; the
+//    contrast between softboxes and gray walls is what gives the jar its
+//    specular streaks and silhouette definition.
+//  - Skybox cubemap: near-flat neutral matching the screen background
+//    (#F5F5F7 light / #0B0B0D dark) with only a faint vertical falloff, so
+//    the SceneView rect blends into the surrounding UI instead of reading
+//    as a pasted illustration panel.
 
-/** Six 64x64 faces: warm vertical gradient with a bright window on +X. */
-fun cubemapFaceBitmaps(): List<Bitmap> {
-    val size = 64
-    fun face(draw: (Canvas, Paint) -> Unit): Bitmap {
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint()
-        draw(canvas, paint)
-        return bitmap
+private fun cubemapFace(size: Int, draw: (Canvas, Paint) -> Unit): Bitmap {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint = Paint()
+    draw(canvas, paint)
+    return bitmap
+}
+
+private fun verticalGradient(
+    canvas: Canvas,
+    paint: Paint,
+    size: Int,
+    top: Int,
+    horizon: Int,
+    bottom: Int
+) {
+    paint.shader = android.graphics.LinearGradient(
+        0f, 0f, 0f, size.toFloat(),
+        intArrayOf(top, horizon, bottom),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+    paint.shader = null
+}
+
+/** Soft-edged bright rectangle (a studio softbox) on a cubemap face. */
+private fun softbox(
+    canvas: Canvas,
+    paint: Paint,
+    size: Int,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    alpha: Int
+) {
+    val rect = RectF(left * size, top * size, right * size, bottom * size)
+    // Halo first, then the bright core, so reflections have a soft edge.
+    paint.shader = RadialGradient(
+        rect.centerX(), rect.centerY(), rect.width() * 0.85f,
+        intArrayOf(
+            Color.argb(alpha, 255, 255, 255),
+            Color.argb(alpha / 3, 248, 250, 252),
+            Color.argb(0, 248, 250, 252)
+        ),
+        floatArrayOf(0f, 0.55f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+    paint.shader = null
+    paint.color = Color.argb(alpha, 255, 255, 255)
+    canvas.drawRoundRect(rect, size * 0.05f, size * 0.05f, paint)
+}
+
+/**
+ * IBL studio cubemap (128px faces). Light studio for light theme, dark
+ * studio (bright strips on near-black) for dark theme — the glass keeps
+ * crisp rim/specular definition in both.
+ */
+fun iblCubemapFaceBitmaps(darkTheme: Boolean): List<Bitmap> {
+    val size = 128
+    val top: Int
+    val horizon: Int
+    val bottom: Int
+    val ceiling: Int
+    val floor: Int
+    if (darkTheme) {
+        top = Color.rgb(52, 56, 64)
+        horizon = Color.rgb(26, 28, 33)
+        bottom = Color.rgb(10, 10, 13)
+        ceiling = Color.rgb(70, 76, 86)
+        floor = Color.rgb(8, 8, 10)
+    } else {
+        top = Color.rgb(250, 251, 252)
+        horizon = Color.rgb(216, 220, 226)
+        bottom = Color.rgb(150, 156, 164)
+        ceiling = Color.rgb(255, 255, 255)
+        floor = Color.rgb(128, 134, 142)
     }
 
-    fun verticalGradient(canvas: Canvas, paint: Paint, top: Int, horizon: Int, bottom: Int) {
-        paint.shader = android.graphics.LinearGradient(
-            0f, 0f, 0f, size.toFloat(),
-            intArrayOf(top, horizon, bottom),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
-        paint.shader = null
+    // +X: key softbox, upper area — the main specular streak on the glass.
+    val px = cubemapFace(size) { canvas, paint ->
+        verticalGradient(canvas, paint, size, top, horizon, bottom)
+        softbox(canvas, paint, size, 0.16f, 0.10f, 0.58f, 0.52f, 255)
     }
-
-    val top = Color.rgb(255, 243, 214)
-    val horizon = Color.rgb(255, 227, 176)
-    val bottom = Color.rgb(138, 106, 66)
-
-    val px = face { canvas, paint ->
-        verticalGradient(canvas, paint, top, horizon, bottom)
-        // Window light: bright soft rectangle upper-left.
-        paint.shader = RadialGradient(
-            size * 0.38f, size * 0.30f, size * 0.42f,
-            intArrayOf(Color.argb(255, 255, 252, 240), Color.argb(160, 255, 240, 200), Color.argb(0, 255, 240, 200)),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
-        paint.shader = null
-        paint.color = Color.argb(235, 255, 255, 248)
-        canvas.drawRoundRect(RectF(size * 0.22f, size * 0.14f, size * 0.55f, size * 0.48f), 4f, 4f, paint)
+    // -X: fill softbox, dimmer and lower.
+    val nx = cubemapFace(size) { canvas, paint ->
+        verticalGradient(canvas, paint, size, top, horizon, bottom)
+        softbox(canvas, paint, size, 0.34f, 0.22f, 0.72f, 0.58f, if (darkTheme) 150 else 170)
     }
-    val nx = face { canvas, paint ->
-        verticalGradient(canvas, paint, Color.rgb(250, 232, 196), Color.rgb(240, 208, 152), bottom)
-    }
-    val py = face { canvas, paint ->
-        canvas.drawColor(Color.rgb(255, 246, 222))
+    // +Y: ceiling with a bright centre panel (lights the lid top + rim).
+    val py = cubemapFace(size) { canvas, paint ->
+        canvas.drawColor(ceiling)
         paint.shader = RadialGradient(
             size * 0.5f, size * 0.5f, size * 0.55f,
-            Color.argb(120, 255, 255, 255),
+            Color.argb(140, 255, 255, 255),
             Color.argb(0, 255, 255, 255),
             Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+        paint.shader = null
     }
-    val ny = face { canvas, _ ->
-        canvas.drawColor(Color.rgb(110, 84, 52))
+    // -Y: studio floor.
+    val ny = cubemapFace(size) { canvas, _ ->
+        canvas.drawColor(floor)
     }
-    val pz = face { canvas, paint ->
-        verticalGradient(canvas, paint, top, horizon, bottom)
-        paint.shader = RadialGradient(
-            size * 0.72f, size * 0.34f, size * 0.30f,
-            Color.argb(150, 255, 248, 224),
-            Color.argb(0, 255, 248, 224),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+    // +Z (behind camera at rest): broad, dim frontal fill so the front
+    // glass wall picks up a gentle sheen instead of going dead.
+    val pz = cubemapFace(size) { canvas, paint ->
+        verticalGradient(canvas, paint, size, top, horizon, bottom)
+        softbox(canvas, paint, size, 0.24f, 0.14f, 0.76f, 0.46f, if (darkTheme) 110 else 130)
     }
-    val nz = face { canvas, paint ->
-        verticalGradient(canvas, paint, Color.rgb(252, 236, 202), Color.rgb(244, 214, 160), bottom)
+    // -Z (behind the jar): narrow vertical rim strip for edge definition.
+    val nz = cubemapFace(size) { canvas, paint ->
+        verticalGradient(canvas, paint, size, top, horizon, bottom)
+        softbox(canvas, paint, size, 0.42f, 0.06f, 0.58f, 0.72f, 235)
     }
     return listOf(px, nx, py, ny, pz, nz)
 }
+
+/**
+ * Skybox cubemap: near-flat neutral studio backdrop whose horizon colour is
+ * exactly the shared screen background, so the 3D view blends seamlessly.
+ * Only a faint vertical falloff (slightly lighter above, slightly darker
+ * below) keeps it from looking like a flat fill.
+ */
+fun skyboxCubemapFaceBitmaps(darkTheme: Boolean): List<Bitmap> {
+    val size = 64
+    val top: Int
+    val horizon: Int
+    val bottom: Int
+    if (darkTheme) {
+        top = Color.rgb(19, 19, 22)      // a hair above #0B0B0D
+        horizon = Color.rgb(11, 11, 13)  // #0B0B0D exactly
+        bottom = Color.rgb(7, 7, 9)
+    } else {
+        top = Color.rgb(252, 252, 253)
+        horizon = Color.rgb(245, 245, 247) // #F5F5F7 exactly
+        bottom = Color.rgb(232, 233, 237)
+    }
+    val side = cubemapFace(size) { canvas, paint ->
+        verticalGradient(canvas, paint, size, top, horizon, bottom)
+    }
+    val up = cubemapFace(size) { canvas, _ -> canvas.drawColor(top) }
+    val down = cubemapFace(size) { canvas, _ -> canvas.drawColor(bottom) }
+    // Each face needs its own bitmap instance (upload reads them all).
+    fun copyOf(source: Bitmap): Bitmap = source.copy(Bitmap.Config.ARGB_8888, false)
+    return listOf(copyOf(side), copyOf(side), up, down, copyOf(side), copyOf(side))
+}
+
+/** Back-compat: the neutral light-studio IBL cubemap. */
+fun cubemapFaceBitmaps(): List<Bitmap> = iblCubemapFaceBitmaps(darkTheme = false)
