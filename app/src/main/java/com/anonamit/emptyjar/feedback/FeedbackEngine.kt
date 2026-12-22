@@ -67,6 +67,25 @@ class FeedbackEngine(context: Context) : JarFeedbackSink {
         haptics.shake()
     }
 
+    override fun onSlipDrop() {
+        playSlipDrop(0.7f)
+    }
+
+    override fun onSlipSettled() {
+        sounds.paperThud(0.35f)
+        haptics.slipCollision(0.3f)
+    }
+
+    override fun onShatter() {
+        playShatter()
+    }
+
+    override fun onSealedSlipTap() {
+        // Soft locked cue: light glass tap, no unfold.
+        sounds.glassTap(0.45f)
+        haptics.slipCollision(0.3f)
+    }
+
     // --- Extras beyond JarFeedbackSink (concrete-type callers only) ---
 
     /** Break-the-jar ceremony: shatter + rumble. */
