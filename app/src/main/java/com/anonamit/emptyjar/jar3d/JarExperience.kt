@@ -36,6 +36,7 @@ import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.Filament
 import com.google.android.filament.View
+import com.google.android.filament.utils.Utils
 import io.github.sceneview.Scene
 import io.github.sceneview.SceneView
 import io.github.sceneview.environment.Environment
@@ -208,7 +209,17 @@ internal object JarSharedResources {
         if (engineFailed) return null
         return try {
             val eng = engine ?: run {
+                // Native library init order matters (v3.0.1 fix): Filament.init()
+                // loads only filament-jni. SceneView's MaterialLoader creates a
+                // gltfio UbershaderProvider, whose JNI lives in gltfio-jni —
+                // without loading it, init died with UnsatisfiedLinkError and
+                // the app silently fell back to Canvas (v2 + v3.0.0 on device).
+                // Utils.init() loads filament-utils-jni (SceneView's documented
+                // entry point); explicit gltfio-jni load guarantees the
+                // UbershaderProvider symbols regardless of DT_NEEDED linkage.
                 Filament.init()
+                System.loadLibrary("gltfio-jni")
+                Utils.init()
                 Engine.create().also { engine = it }
             }
             val loader = materialLoader ?: MaterialLoader(eng, context).also { materialLoader = it }
