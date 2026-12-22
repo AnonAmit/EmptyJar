@@ -17,10 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
@@ -54,14 +56,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anonamit.emptyjar.diagnostics.CrashReports
+import com.anonamit.emptyjar.diagnostics.EngineGuard
 import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
+import com.anonamit.emptyjar.ui.components.CrashReportsDialog
 import com.anonamit.emptyjar.ui.components.EJGroupedList
 import com.anonamit.emptyjar.ui.components.EJListRow
 import com.anonamit.emptyjar.ui.components.EJRowSeparator
 import com.anonamit.emptyjar.ui.components.EJSectionGap
 import com.anonamit.emptyjar.ui.components.EJSwitchRow
 import com.anonamit.emptyjar.ui.components.JarRendererInfo
+import com.anonamit.emptyjar.ui.components.copyToClipboard
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.GlassSegmentedControl
 import com.anonamit.emptyjar.ui.theme.AppearanceMode
@@ -104,6 +110,16 @@ fun SettingsScreen(
     var confirmNewJar by remember { mutableStateOf(false) }
     var confirmTestBreak by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var showCrashReports by remember { mutableStateOf(false) }
+    var engineEnabled by remember { mutableStateOf(!EngineGuard.safeMode) }
+    val crashReportCount = remember(showCrashReports) { CrashReports.list(context).size }
+    val appVersion = remember {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+        } catch (_: Throwable) {
+            ""
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -381,7 +397,7 @@ fun SettingsScreen(
                     title = "EmptyJar",
                     subtitle = "One good thing every day, one jar a year. " +
                         "Made by Amit Sahani. Open source from India.",
-                    value = "3.0.0"
+                    value = appVersion
                 )
             }
             EJSectionGap()
@@ -405,6 +421,47 @@ fun SettingsScreen(
                         .replaceFirstChar { it.uppercase() }
                 )
                 EJRowSeparator()
+                EJSwitchRow(
+                    title = "3D engine (Filament)",
+                    icon = Icons.Filled.Tune,
+                    subtitle = if (engineEnabled) {
+                        "Real 3D glass jar. Turns itself off if it ever crashes the app."
+                    } else {
+                        "Safe mode: Canvas jar. Turn on and restart the app to retry 3D."
+                    },
+                    checked = engineEnabled,
+                    onCheckedChange = { enabled ->
+                        engineEnabled = enabled
+                        if (enabled) {
+                            EngineGuard.clearSafeMode()
+                        } else {
+                            EngineGuard.enableSafeMode("disabled by user in Developer settings")
+                        }
+                    }
+                )
+                EJRowSeparator()
+                EJListRow(
+                    title = "Crash reports",
+                    icon = Icons.Filled.BugReport,
+                    subtitle = "Saved on this phone — view, copy or share",
+                    value = if (crashReportCount > 0) crashReportCount.toString() else null,
+                    chevron = true,
+                    onClick = { showCrashReports = true }
+                )
+                EJRowSeparator()
+                EJListRow(
+                    title = "Copy diagnostics",
+                    icon = Icons.Filled.ContentCopy,
+                    subtitle = "Version, device, renderer and recent log",
+                    onClick = {
+                        copyToClipboard(
+                            context,
+                            "EmptyJar diagnostics",
+                            CrashReports.diagnosticsText(context)
+                        )
+                    }
+                )
+                EJRowSeparator()
                 EJListRow(
                     title = "Break the jar now (test)",
                     icon = Icons.Filled.Celebration,
@@ -415,6 +472,10 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(EJSpace.navClearance))
         }
+    }
+
+    if (showCrashReports) {
+        CrashReportsDialog(onDismiss = { showCrashReports = false })
     }
 
     if (showDatePicker) {
