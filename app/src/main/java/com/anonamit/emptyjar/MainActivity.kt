@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,8 +37,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.anonamit.emptyjar.diagnostics.AppLog
+import com.anonamit.emptyjar.diagnostics.CrashReports
 import com.anonamit.emptyjar.notifications.ReminderScheduler
 import com.anonamit.emptyjar.ui.JarViewModel
+import com.anonamit.emptyjar.ui.components.CrashOnLaunchDialog
 import com.anonamit.emptyjar.ui.glass.GlassBottomNav
 import com.anonamit.emptyjar.ui.glass.GlassMotion
 import com.anonamit.emptyjar.ui.screens.AddNoteScreen
@@ -56,6 +61,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLog.log("App", "MainActivity.onCreate")
         enableEdgeToEdge()
         setContent {
             val viewModel: JarViewModel = viewModel()
@@ -67,6 +73,18 @@ class MainActivity : ComponentActivity() {
             }
             EmptyJarTheme(darkTheme = darkTheme) {
                 EmptyJarNav(viewModel)
+                // If the previous launch crashed, offer the saved report
+                // (view / copy / share) once, right on the phone.
+                val context = LocalContext.current
+                var crashReport by remember {
+                    mutableStateOf(CrashReports.latestUnviewed(context))
+                }
+                crashReport?.let { report ->
+                    CrashOnLaunchDialog(
+                        report = report,
+                        onDismiss = { crashReport = null }
+                    )
+                }
             }
         }
     }
