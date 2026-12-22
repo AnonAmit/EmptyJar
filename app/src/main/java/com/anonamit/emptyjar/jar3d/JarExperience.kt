@@ -27,6 +27,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.diagnostics.AppLog
+import com.anonamit.emptyjar.diagnostics.EngineGuard
 import com.anonamit.emptyjar.jar3d.render.JAR_LOG_TAG
 import com.anonamit.emptyjar.jar3d.render.JarMaterials
 import com.anonamit.emptyjar.jar3d.render.ResolvedTier
@@ -34,7 +36,6 @@ import com.anonamit.emptyjar.jar3d.render.buildJarMaterials
 import com.anonamit.emptyjar.jar3d.render.resolveTier
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
-import com.google.android.filament.Filament
 import com.google.android.filament.View
 import com.google.android.filament.utils.Utils
 import io.github.sceneview.Scene
@@ -120,8 +121,27 @@ fun JarExperience(
     // default engine) so navigating between jar screens never recompiles
     // shaders. Per-instance scenes/nodes are still created and destroyed
     // with each composition. Materials are cached per (tier, theme).
-    val shared = remember(tier, dark) {
-        JarSharedResources.acquire(context.applicationContext, tier, dark)
+    //
+    // v3.0.2: acquisition is deferred to a LaunchedEffect after the first
+    // frame (Canvas jar shows meanwhile) instead of running inside
+    // remember{} during composition. v3.0.1 crashed on launch the first
+    // time the real engine started on device; a native crash there must
+    // never take the whole app down with it — EngineGuard breadcrumbs
+    // each init step and latches safe mode if the process dies mid-init.
+    var shared by remember(tier, dark) {
+        mutableStateOf<JarSharedResources.Shared?>(JarSharedResources.peek(tier, dark))
+    }
+    var acquireAttempted by remember(tier, dark) {
+        mutableStateOf(JarSharedResources.peek(tier, dark) != null || JarSharedResources.engineFailed)
+    }
+    LaunchedEffect(tier, dark) {
+        if (!acquireAttempted) {
+            // Let the first frame (Canvas fallback) draw before touching
+            // native code, so the app is visibly alive whatever happens.
+            kotlinx.coroutines.delay(350)
+            shared = JarSharedResources.acquire(context.applicationContext, tier, dark)
+            acquireAttempted = true
+        }
     }
 
     var attachFailure by remember(tier, dark) { mutableStateOf<String?>(null) }
@@ -135,14 +155,16 @@ fun JarExperience(
 
     if (shared == null || attachFailure != null) {
         val reason = attachFailure ?: JarSharedResources.lastFailureReason
-        LaunchedEffect(reason) {
-            JarRendererDiagnostics.update(
-                JarRendererState(
-                    kind = JarRendererKind.CANVAS_FALLBACK,
-                    failureReason = reason,
-                    qualityTier = tier.name
+        LaunchedEffect(reason, acquireAttempted) {
+            if (acquireAttempted || attachFailure != null) {
+                JarRendererDiagnostics.update(
+                    JarRendererState(
+                        kind = JarRendererKind.CANVAS_FALLBACK,
+                        failureReason = reason,
+                        qualityTier = tier.name
+                    )
                 )
-            )
+            }
         }
         JarCanvasFallback(
             notes = notes,
@@ -163,9 +185,10 @@ fun JarExperience(
         return
     }
 
+    val readyShared = shared ?: return
     key(tier, dark) {
         JarScene(
-            shared = shared,
+            shared = readyShared,
             tier = tier,
             darkTheme = dark,
             controller = jarController,
@@ -198,31 +221,63 @@ internal object JarSharedResources {
     private var engine: Engine? = null
     private var materialLoader: MaterialLoader? = null
     private val materialsByKey = mutableMapOf<Pair<ResolvedTier, Boolean>, JarMaterials>()
-    private var engineFailed: Boolean = false
+
+    var engineFailed: Boolean = false
+        private set
 
     /** Last initialisation failure, for diagnostics (never swallowed). */
     var lastFailureReason: String? = null
         private set
 
+    /** Already-built resources for this tier/theme, without initialising. */
+    @Synchronized
+    fun peek(tier: ResolvedTier, darkTheme: Boolean): Shared? {
+        val eng = engine ?: return null
+        val loader = materialLoader ?: return null
+        val materials = materialsByKey[tier to darkTheme] ?: return null
+        return Shared(eng, loader, materials)
+    }
+
     @Synchronized
     fun acquire(context: Context, tier: ResolvedTier, darkTheme: Boolean): Shared? {
         if (engineFailed) return null
+        if (EngineGuard.safeMode) {
+            // A previous launch died natively during engine init (or the
+            // user disabled the engine): never touch Filament again
+            // until re-enabled in Settings → Developer.
+            engineFailed = true
+            lastFailureReason =
+                "3D engine safe mode is on (previous crash during engine init). " +
+                    "Re-enable in Settings → Developer → 3D engine."
+            AppLog.log("Jar3D", "safe mode: skipping Filament init")
+            return null
+        }
+        // Breadcrumb every native step: if the process dies natively,
+        // the marker names the step and next launch latches safe mode
+        // + writes a crash report (see EngineGuard).
+        val firstInit = engine == null
+        if (firstInit) EngineGuard.beginInit("Filament.init")
         return try {
             val eng = engine ?: run {
-                // Native library init order matters (v3.0.1 fix): Filament.init()
-                // loads only filament-jni. SceneView's MaterialLoader creates a
-                // gltfio UbershaderProvider, whose JNI lives in gltfio-jni —
-                // without loading it, init died with UnsatisfiedLinkError and
-                // the app silently fell back to Canvas (v2 + v3.0.0 on device).
-                // Utils.init() loads filament-utils-jni (SceneView's documented
-                // entry point); explicit gltfio-jni load guarantees the
-                // UbershaderProvider symbols regardless of DT_NEEDED linkage.
-                Filament.init()
-                System.loadLibrary("gltfio-jni")
+                // Native library init order (verified against the 1.68.2
+                // bytecode): Utils.init() = Filament.init() (loads
+                // filament-jni) + loadLibrary("filament-utils-jni").
+                // SceneView's MaterialLoader creates a gltfio
+                // UbershaderProvider whose JNI lives in gltfio-jni
+                // (DT_NEEDED: libfilament-jni.so), so it is loaded
+                // explicitly after filament-jni is present.
+                EngineGuard.step("Utils.init (filament-jni + filament-utils-jni)")
                 Utils.init()
+                EngineGuard.step("loadLibrary gltfio-jni")
+                System.loadLibrary("gltfio-jni")
+                EngineGuard.step("Engine.create")
                 Engine.create().also { engine = it }
             }
+            if (materialLoader == null) EngineGuard.step("MaterialLoader (UbershaderProvider)")
             val loader = materialLoader ?: MaterialLoader(eng, context).also { materialLoader = it }
+            if (!materialsByKey.containsKey(tier to darkTheme)) {
+                EngineGuard.step("buildJarMaterials tier=$tier dark=$darkTheme")
+            }
             val materials = materialsByKey.getOrPut(tier to darkTheme) {
                 try {
                     buildJarMaterials(eng, loader, tier, darkTheme)
@@ -234,6 +289,7 @@ internal object JarSharedResources {
                     buildJarMaterials(eng, loader, ResolvedTier.LITE, darkTheme)
                 }
             }
+            AppLog.log("Jar3D", "acquire ok tier=$tier dark=$darkTheme (awaiting first frame)")
             Shared(eng, loader, materials)
         } catch (t: Throwable) {
             // Engine-level failure (native lib / GPU context): Canvas
@@ -243,6 +299,10 @@ internal object JarSharedResources {
             engineFailed = true
             lastFailureReason = "Filament init failed (${t.javaClass.simpleName}: ${t.message})"
             Log.e(JAR_LOG_TAG, lastFailureReason, t)
+            AppLog.log("Jar3D", "init failed, Canvas fallback", t)
+            // Java-level failure was handled — not a native crash, so
+            // clear the breadcrumb instead of latching safe mode.
+            EngineGuard.initComplete()
             null
         }
     }
@@ -313,6 +373,7 @@ private fun JarScene(
         intensity = 58000f
     }
     val childNodes = rememberNodes()
+    var firstFrameRendered by remember { mutableStateOf(false) }
 
     val currentOnSlipSelected by rememberUpdatedState(onSlipSelected)
     val currentOnBreakFinished by rememberUpdatedState(onBreakFinished)
@@ -347,6 +408,7 @@ private fun JarScene(
 
     LaunchedEffect(controller, shared) {
         try {
+            EngineGuard.step("controller.attach (scene construction)")
             controller.attach(
                 engine = engine,
                 materials = shared.materials,
@@ -405,7 +467,15 @@ private fun JarScene(
             cameraNode = cameraNode,
             childNodes = childNodes,
             cameraManipulator = null,
-            onFrame = { frameTimeNanos -> controller.onFrame(frameTimeNanos) }
+            onFrame = { frameTimeNanos ->
+                if (!firstFrameRendered) {
+                    firstFrameRendered = true
+                    // Engine + scene + first render all survived: the
+                    // native-crash breadcrumb can be cleared.
+                    EngineGuard.initComplete()
+                }
+                controller.onFrame(frameTimeNanos)
+            }
         )
         Box(
             modifier = Modifier
