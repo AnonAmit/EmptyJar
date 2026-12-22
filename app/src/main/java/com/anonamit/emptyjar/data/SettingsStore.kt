@@ -39,7 +39,15 @@ data class JarSettings(
     /** Calms jar motion/animation for motion-sensitive users. */
     val reducedMotion: Boolean = false,
     /** Render quality mode name: AUTO, HIGH, BALANCED, or LITE. */
-    val qualityMode: String = "AUTO"
+    val qualityMode: String = "AUTO",
+    /**
+     * Appearance preference: SYSTEM, LIGHT, or DARK (v3, additive).
+     * Device-local: setters do not bump [updatedAt] and the Drive codec
+     * does not carry it, so it never triggers a settings sync.
+     */
+    val appearanceMode: String = "SYSTEM",
+    /** True once the home jar gesture hints have been shown (v3, additive, device-local). */
+    val hasSeenJarHints: Boolean = false
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -60,6 +68,8 @@ class SettingsStore(private val context: Context) {
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val QUALITY_MODE = stringPreferencesKey("quality_mode")
+        val APPEARANCE_MODE = stringPreferencesKey("appearance_mode")
+        val HAS_SEEN_JAR_HINTS = booleanPreferencesKey("has_seen_jar_hints")
 
         // Drive sync metadata (not part of JarSettings itself).
         val DEVICE_ID = stringPreferencesKey("sync_device_id")
@@ -80,7 +90,9 @@ class SettingsStore(private val context: Context) {
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: true,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
-            qualityMode = prefs[Keys.QUALITY_MODE] ?: "AUTO"
+            qualityMode = prefs[Keys.QUALITY_MODE] ?: "AUTO",
+            appearanceMode = prefs[Keys.APPEARANCE_MODE] ?: "SYSTEM",
+            hasSeenJarHints = prefs[Keys.HAS_SEEN_JAR_HINTS] ?: false
         )
     }
 
@@ -137,6 +149,18 @@ class SettingsStore(private val context: Context) {
             it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
         }
 
+    /** [mode] is SYSTEM, LIGHT, or DARK. Device-local: no sync bump. */
+    suspend fun setAppearanceMode(mode: String) =
+        context.dataStore.edit {
+            it[Keys.APPEARANCE_MODE] =
+                mode.trim().uppercase().takeIf { m -> m in setOf("SYSTEM", "LIGHT", "DARK") }
+                    ?: "SYSTEM"
+        }
+
+    /** Device-local: no sync bump. */
+    suspend fun setHasSeenJarHints(value: Boolean) =
+        context.dataStore.edit { it[Keys.HAS_SEEN_JAR_HINTS] = value }
+
     /**
      * Applies settings that won the sync merge. Keeps the remote
      * [JarSettings.updatedAt] so the same settings don't bounce back and
@@ -155,6 +179,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.SOUND_ENABLED] = remote.soundEnabled
             it[Keys.REDUCED_MOTION] = remote.reducedMotion
             it[Keys.QUALITY_MODE] = remote.qualityMode
+            // appearanceMode / hasSeenJarHints are device-local: untouched.
         }
 
     // --- Drive sync metadata ---
