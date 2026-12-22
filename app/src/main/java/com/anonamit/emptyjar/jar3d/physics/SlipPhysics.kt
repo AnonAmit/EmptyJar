@@ -39,8 +39,8 @@ import kotlin.random.Random
 
 /** Jar interior dimensions shared by physics, meshes and picking. */
 object JarDims {
-    /** Inner floor surface height. */
-    const val FLOOR_Y = 0.085f
+    /** Inner floor surface height (top of the thick glass base). */
+    const val FLOOR_Y = 0.100f
 
     /** Inner belly radius. */
     const val BELLY_R = 0.415f
@@ -146,13 +146,15 @@ class PhysicsWorld {
     /** Places [body] into the resting pile at slot [index] (deterministic, sleeping). */
     fun placeInPile(body: SlipBody, index: Int) {
         val r = Random(9001 + index * 37)
-        val perLayer = 9
+        val perLayer = 7
         val layer = index / perLayer
         val angle = index * 2.39996f + r.nextFloat() * 0.6f
         val radial = 0.30f * sqrt(((index % perLayer) + 0.5f) / perLayer.toFloat())
         body.position = Float3(
             cos(angle) * radial,
-            JarDims.FLOOR_Y + 0.012f + layer * 0.021f + r.nextFloat() * 0.006f,
+            // v3: taller pile per note so the jar visibly fills with count
+            // (7/layer x 0.026 => ~140 slips reach y~0.62, near the shoulder).
+            JarDims.FLOOR_Y + 0.012f + layer * 0.026f + r.nextFloat() * 0.007f,
             sin(angle) * radial
         )
         val yaw = Quat.fromAxisAngle(Float3.UP, r.nextFloat() * TWO_PI)
@@ -171,12 +173,14 @@ class PhysicsWorld {
     /** Spawns [body] falling through the mouth (new-note drop). */
     fun spawnFalling(body: SlipBody) {
         val r = Random((body.noteId * 7919L).toInt())
+        // Spawn well above the rim so the add ritual reads clearly:
+        // slip appears over the mouth, tumbles, drops through, settles.
         body.position = Float3(
-            (r.nextFloat() - 0.5f) * 0.10f,
-            JarDims.RIM_Y + 0.20f,
-            (r.nextFloat() - 0.5f) * 0.10f
+            (r.nextFloat() - 0.5f) * 0.08f,
+            JarDims.RIM_Y + 0.34f,
+            (r.nextFloat() - 0.5f) * 0.08f
         )
-        body.velocity = Float3(0f, -0.35f, 0f)
+        body.velocity = Float3(0f, -0.15f, 0f)
         val yaw = Quat.fromAxisAngle(Float3.UP, r.nextFloat() * TWO_PI)
         val tilt = Quat.fromAxisAngle(
             Float3(r.nextFloat() - 0.5f, 0f, r.nextFloat() - 0.5f).normalized(),
@@ -184,9 +188,9 @@ class PhysicsWorld {
         )
         body.orientation = (yaw * tilt).normalized()
         body.angularVelocity = Float3(
-            (r.nextFloat() - 0.5f) * 3f,
-            (r.nextFloat() - 0.5f) * 2f,
-            (r.nextFloat() - 0.5f) * 3f
+            (r.nextFloat() - 0.5f) * 4.5f,
+            (r.nextFloat() - 0.5f) * 2.5f,
+            (r.nextFloat() - 0.5f) * 4.5f
         )
         body.escaped = false
         body.wake()
