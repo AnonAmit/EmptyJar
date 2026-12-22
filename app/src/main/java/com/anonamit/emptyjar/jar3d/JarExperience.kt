@@ -2,8 +2,10 @@ package com.anonamit.emptyjar.jar3d
 
 import android.app.ActivityManager
 import android.content.Context
+import android.util.Log
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -12,20 +14,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.jar3d.render.JAR_LOG_TAG
 import com.anonamit.emptyjar.jar3d.render.JarMaterials
 import com.anonamit.emptyjar.jar3d.render.ResolvedTier
 import com.anonamit.emptyjar.jar3d.render.buildJarMaterials
 import com.anonamit.emptyjar.jar3d.render.resolveTier
+import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.Filament
+import com.google.android.filament.View
 import io.github.sceneview.Scene
 import io.github.sceneview.SceneView
 import io.github.sceneview.environment.Environment
@@ -42,20 +52,34 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * The EmptyJar 3D experience (v2.0.0): a real-time Filament glass jar with
- * physics-driven paper slips, rendered through SceneView.
+ * The EmptyJar 3D experience (v3.0.0): a real-time Filament glass jar with
+ * physics-driven paper slips in a neutral white/gray studio, rendered
+ * through SceneView. Scene background matches the shared palette
+ * (#F5F5F7 light / #0B0B0D dark) so it blends into the screen.
  *
- * Contract (other workstreams code against this exact signature):
+ * Contract (other workstreams code against this; v2 signature preserved,
+ * v3 params all have defaults):
  * - [notes] drives the slips; new ids drop in, removed ids disappear.
  * - [gravity] is jar-local gravity in m/s^2 (device tilt tilts the pile).
+ *   Camera orbit never changes gravity.
  * - [shakeEvents] bursts the slips upward.
  * - Tap a slip (or long-press) to extract it: it unfolds out of the mouth
  *   and [onSlipSelected] fires with the note id. Tap the lid to open/close.
- * - [lidOpenSignal] opens the lid (e.g. when adding a note);
- *   [newSlipSignal] drops the given note's slip in;
- *   [breakSignal] runs the crack/shatter/spill ceremony, ending with
- *   [onBreakFinished].
- * - If Filament cannot initialise, a Canvas fallback renders instead.
+ * - [sealed]: sealed slips never extract and never reveal text; taps fire
+ *   [JarFeedbackSink.onSealedSlipTap] instead.
+ * - [lidOpenSignal] opens the lid; [newSlipSignal] runs the add ritual for
+ *   the given note; [breakSignal] runs the crack/shatter/spill ceremony,
+ *   ending with [onBreakFinished].
+ * - [controller]: optional externally-owned [JarController] so UI can call
+ *   `playAddRitual(id)`, `openLid()`, `breakJar()`, `focusCamera()`, …
+ *   directly (works on the Canvas fallback too). When null, one is
+ *   remembered internally and the signals above drive it.
+ * - [darkTheme]: null = follow system. Selects the neutral studio variant.
+ * - [onRendererState]: notified with the live [JarRendererState]
+ *   (Filament vs simple glass vs Canvas + failure reason). The same state
+ *   is always readable via [JarRendererDiagnostics] for Developer settings.
+ * - If Filament cannot initialise, a neutral pseudo-3D Canvas fallback
+ *   renders instead and the reason is logged + published, never swallowed.
  */
 @Composable
 fun JarExperience(
@@ -70,9 +94,14 @@ fun JarExperience(
     lidOpenSignal: SharedFlow<Unit>,
     newSlipSignal: SharedFlow<Long>,
     breakSignal: SharedFlow<Unit>,
-    onBreakFinished: () -> Unit
+    onBreakFinished: () -> Unit,
+    sealed: Boolean = false,
+    darkTheme: Boolean? = null,
+    controller: JarController? = null,
+    onRendererState: ((JarRendererState) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val dark = darkTheme ?: isSystemInDarkTheme()
     val tier = remember(quality) {
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
@@ -84,15 +113,36 @@ fun JarExperience(
         )
     }
 
+    val jarController = controller ?: remember { JarController() }
+
     // Engine + compiled materials are shared process-wide (like SceneView's
     // default engine) so navigating between jar screens never recompiles
     // shaders. Per-instance scenes/nodes are still created and destroyed
-    // with each composition.
-    val shared = remember(tier) {
-        JarSharedResources.acquire(context.applicationContext, tier)
+    // with each composition. Materials are cached per (tier, theme).
+    val shared = remember(tier, dark) {
+        JarSharedResources.acquire(context.applicationContext, tier, dark)
     }
 
-    if (shared == null) {
+    var attachFailure by remember(tier, dark) { mutableStateOf<String?>(null) }
+
+    val currentOnRendererState by rememberUpdatedState(onRendererState)
+    LaunchedEffect(Unit) {
+        JarRendererDiagnostics.state.collect { state ->
+            currentOnRendererState?.invoke(state)
+        }
+    }
+
+    if (shared == null || attachFailure != null) {
+        val reason = attachFailure ?: JarSharedResources.lastFailureReason
+        LaunchedEffect(reason) {
+            JarRendererDiagnostics.update(
+                JarRendererState(
+                    kind = JarRendererKind.CANVAS_FALLBACK,
+                    failureReason = reason,
+                    qualityTier = tier.name
+                )
+            )
+        }
         JarCanvasFallback(
             notes = notes,
             modifier = modifier,
@@ -104,15 +154,20 @@ fun JarExperience(
             lidOpenSignal = lidOpenSignal,
             newSlipSignal = newSlipSignal,
             breakSignal = breakSignal,
-            onBreakFinished = onBreakFinished
+            onBreakFinished = onBreakFinished,
+            sealed = sealed,
+            darkTheme = dark,
+            controller = jarController
         )
         return
     }
 
-    key(tier) {
+    key(tier, dark) {
         JarScene(
             shared = shared,
             tier = tier,
+            darkTheme = dark,
+            controller = jarController,
             notes = notes,
             modifier = modifier,
             gravity = gravity,
@@ -123,12 +178,14 @@ fun JarExperience(
             lidOpenSignal = lidOpenSignal,
             newSlipSignal = newSlipSignal,
             breakSignal = breakSignal,
-            onBreakFinished = onBreakFinished
+            onBreakFinished = onBreakFinished,
+            sealed = sealed,
+            onAttachFailed = { reason -> attachFailure = reason }
         )
     }
 }
 
-/** Process-wide Filament engine + per-tier materials, built lazily once. */
+/** Process-wide Filament engine + per-(tier, theme) materials, built lazily once. */
 internal object JarSharedResources {
 
     class Shared(
@@ -139,24 +196,42 @@ internal object JarSharedResources {
 
     private var engine: Engine? = null
     private var materialLoader: MaterialLoader? = null
-    private val materialsByTier = mutableMapOf<ResolvedTier, JarMaterials>()
-    private var failed: Boolean = false
+    private val materialsByKey = mutableMapOf<Pair<ResolvedTier, Boolean>, JarMaterials>()
+    private var engineFailed: Boolean = false
+
+    /** Last initialisation failure, for diagnostics (never swallowed). */
+    var lastFailureReason: String? = null
+        private set
 
     @Synchronized
-    fun acquire(context: Context, tier: ResolvedTier): Shared? {
-        if (failed) return null
+    fun acquire(context: Context, tier: ResolvedTier, darkTheme: Boolean): Shared? {
+        if (engineFailed) return null
         return try {
             val eng = engine ?: run {
                 Filament.init()
                 Engine.create().also { engine = it }
             }
             val loader = materialLoader ?: MaterialLoader(eng, context).also { materialLoader = it }
-            val materials = materialsByTier.getOrPut(tier) {
-                buildJarMaterials(eng, loader, tier)
+            val materials = materialsByKey.getOrPut(tier to darkTheme) {
+                try {
+                    buildJarMaterials(eng, loader, tier, darkTheme)
+                } catch (t: Throwable) {
+                    // Materials for this tier/theme failed but the engine is
+                    // alive: step down to LITE materials instead of Canvas.
+                    Log.w(JAR_LOG_TAG, "Material build failed for $tier dark=$darkTheme; retrying LITE", t)
+                    lastFailureReason = "Material build failed (${t.javaClass.simpleName}: ${t.message}); using LITE materials"
+                    buildJarMaterials(eng, loader, ResolvedTier.LITE, darkTheme)
+                }
             }
             Shared(eng, loader, materials)
         } catch (t: Throwable) {
-            failed = true
+            // Engine-level failure (native lib / GPU context): Canvas
+            // fallback, with the reason logged and published. v2 set a
+            // silent `failed` flag here — that is how a flat 2D jar could
+            // ship with no trace of why.
+            engineFailed = true
+            lastFailureReason = "Filament init failed (${t.javaClass.simpleName}: ${t.message})"
+            Log.e(JAR_LOG_TAG, lastFailureReason, t)
             null
         }
     }
@@ -166,6 +241,8 @@ internal object JarSharedResources {
 private fun JarScene(
     shared: JarSharedResources.Shared,
     tier: ResolvedTier,
+    darkTheme: Boolean,
+    controller: JarController,
     notes: List<Note>,
     modifier: Modifier,
     gravity: StateFlow<Float3>,
@@ -176,15 +253,39 @@ private fun JarScene(
     lidOpenSignal: SharedFlow<Unit>,
     newSlipSignal: SharedFlow<Long>,
     breakSignal: SharedFlow<Unit>,
-    onBreakFinished: () -> Unit
+    onBreakFinished: () -> Unit,
+    sealed: Boolean,
+    onAttachFailed: (String) -> Unit
 ) {
     val engine = shared.engine
     // SceneView's default view disables shadowing; the jar needs shadow maps
     // (except LITE) and screen-space refraction for the glass tiers.
+    // v3 adds FXAA, dynamic resolution (adaptive render scale) and neutral
+    // colour grading (ACES, slight contrast, slight desaturation so no
+    // residual warmth can creep back in).
     val filamentView = rememberView(engine) {
         SceneView.createView(engine).apply {
             setShadowingEnabled(tier != ResolvedTier.LITE)
             setScreenSpaceRefractionEnabled(tier.refraction)
+            setAntiAliasing(View.AntiAliasing.FXAA)
+            if (tier != ResolvedTier.LITE) {
+                setDynamicResolutionOptions(
+                    View.DynamicResolutionOptions().apply {
+                        enabled = true
+                        homogeneousScaling = true
+                        minScale = 0.6f
+                        maxScale = 1.0f
+                        sharpness = 0.9f
+                    }
+                )
+            }
+            setColorGrading(
+                ColorGrading.Builder()
+                    .toneMapping(ColorGrading.ToneMapping.ACES)
+                    .contrast(1.05f)
+                    .saturation(0.92f)
+                    .build(engine)
+            )
         }
     }
     val filamentScene = rememberScene(engine)
@@ -195,17 +296,17 @@ private fun JarScene(
         )
     }
     val cameraNode = rememberCameraNode(engine) {
-        position = Position(0f, 1.4f, 2.9f)
+        position = Position(0f, 1.35f, 2.55f)
     }
     val keyLightNode = rememberMainLightNode(engine) {
-        intensity = 62000f
+        intensity = 58000f
     }
     val childNodes = rememberNodes()
 
-    val controller = remember { JarController() }
     val currentOnSlipSelected by rememberUpdatedState(onSlipSelected)
     val currentOnBreakFinished by rememberUpdatedState(onBreakFinished)
     val currentFeedback by rememberUpdatedState(feedback)
+    val currentOnAttachFailed by rememberUpdatedState(onAttachFailed)
 
     SideEffect {
         controller.bind(
@@ -213,20 +314,45 @@ private fun JarScene(
             feedback = currentFeedback,
             reducedMotion = reducedMotion,
             onSlipSelected = { id -> currentOnSlipSelected(id) },
-            onBreakFinished = { currentOnBreakFinished() }
+            onBreakFinished = { currentOnBreakFinished() },
+            sealed = sealed
         )
+        controller.setFilamentView(filamentView)
+    }
+
+    // Pause simulation when the app/screen is not active.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(controller, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> controller.setPaused(true)
+                Lifecycle.Event.ON_RESUME -> controller.setPaused(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(controller, shared) {
-        controller.attach(
-            engine = engine,
-            materials = shared.materials,
-            tier = tier,
-            filamentScene = filamentScene,
-            cameraNode = cameraNode,
-            keyLightNode = keyLightNode,
-            childNodes = childNodes
-        )
+        try {
+            controller.attach(
+                engine = engine,
+                materials = shared.materials,
+                tier = tier,
+                filamentScene = filamentScene,
+                cameraNode = cameraNode,
+                keyLightNode = keyLightNode,
+                childNodes = childNodes
+            )
+        } catch (t: Throwable) {
+            // Scene construction failed (geometry/light/node creation):
+            // degrade to the Canvas jar instead of crashing or showing a
+            // dead surface, and say why.
+            val reason = "Jar scene attach failed (${t.javaClass.simpleName}: ${t.message})"
+            Log.e(JAR_LOG_TAG, reason, t)
+            currentOnAttachFailed(reason)
+        }
     }
 
     LaunchedEffect(controller, notes) {
@@ -261,8 +387,8 @@ private fun JarScene(
             materialLoader = shared.materialLoader,
             view = filamentView,
             scene = filamentScene,
-            // Our own IBL/skybox, so SceneView never loads its neutral KTX
-            // environment or fights the controller for the scene lighting.
+            // Our own neutral IBL/skybox, so SceneView never loads its
+            // default environment or fights the controller for lighting.
             environment = environment,
             mainLightNode = keyLightNode,
             cameraNode = cameraNode,

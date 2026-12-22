@@ -34,6 +34,8 @@ import com.anonamit.emptyjar.jar3d.physics.SlipBody
 import com.anonamit.emptyjar.jar3d.render.CRACK_STEPS
 import com.anonamit.emptyjar.jar3d.render.JarMaterials
 import com.anonamit.emptyjar.jar3d.render.ResolvedTier
+import android.util.Log
+import com.anonamit.emptyjar.jar3d.render.JAR_LOG_TAG
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
@@ -58,8 +60,37 @@ import kotlin.random.Random
  * ceremony, dust motes and light shimmer. Node transforms are written here;
  * Compose only wires inputs (gestures, flows) into the controller.
  *
+ * v3 public API (UI workstreams code against this; see BUILD-NOTES.md):
+ * - Add ritual: [playAddRitual] (lid opens, camera focuses, slip spawns
+ *   above the rim, tumbles in, settles; [JarFeedbackSink.onSlipDrop] /
+ *   [JarFeedbackSink.onSlipSettled] fire at the beats).
+ * - Lid: [openLid], [closeLid], [toggleLid], [isLidOpen].
+ * - Slips: [extractSlip], [shakeJar], [slipCount]. Sealed jars never
+ *   extract: taps fire [JarFeedbackSink.onSealedSlipTap] instead and
+ *   `onSlipSelected` is not called.
+ * - Break ceremony: [breakJar] (alias of [startBreak]), [resetJar],
+ *   [isBroken]; cinematic camera move is built in.
+ * - Camera: [focusCamera]; orbit/pinch gestures never change gravity
+ *   (gravity comes only from the sensor flow passed to [bind]).
+ * - Lifecycle/perf: [setPaused]; renderer state via [JarRendererDiagnostics].
+ *
+ * The same API works when the Canvas fallback is showing: the fallback
+ * registers [JarFallbackActions] and calls delegate to it.
+ *
  * All methods run on the main thread (Filament requirement).
  */
+
+/** Actions the Canvas fallback implements so [JarController] API still works. */
+internal interface JarFallbackActions {
+    fun openLid()
+    fun closeLid()
+    fun toggleLid()
+    fun playAddRitual(noteId: Long)
+    fun extractSlip(noteId: Long)
+    fun shakeJar(strength: Float)
+    fun breakJar()
+    fun resetJar()
+}
 class JarController {
 
     // --- Bound inputs (updated from Compose via bind) -----------------------
@@ -69,18 +100,23 @@ class JarController {
     private var onBreakFinished: () -> Unit = {}
     private var reducedMotion: Boolean = false
 
+    /** When true, slips stay shut: no extraction, no text reveal, ever. */
+    private var sealed: Boolean = false
+
     fun bind(
         gravity: StateFlow<Float3>,
         feedback: JarFeedbackSink,
         reducedMotion: Boolean,
         onSlipSelected: (Long) -> Unit,
-        onBreakFinished: () -> Unit
+        onBreakFinished: () -> Unit,
+        sealed: Boolean = false
     ) {
         gravityFlow = gravity
         this.feedback = feedback
         this.reducedMotion = reducedMotion
         this.onSlipSelected = onSlipSelected
         this.onBreakFinished = onBreakFinished
+        this.sealed = sealed
     }
 
     // --- Scene resources -----------------------------------------------------
@@ -119,9 +155,9 @@ class JarController {
     private var lastCollisionFeedbackAt: Float = -1f
 
     // --- Camera --------------------------------------------------------------
-    private var azimuth: Float = 0.55f
+    private var azimuth: Float = REST_AZIMUTH
     private var polar: Float = REST_POLAR
-    private var distance: Float = 2.9f
+    private var distance: Float = REST_DISTANCE
     private var azimuthVel: Float = 0f
     private var polarVel: Float = 0f
     private var distanceVel: Float = 0f
@@ -172,7 +208,8 @@ class JarController {
         var orientation: Quat,
         var angularVelocity: Float3,
         var age: Float = 0f,
-        var settled: Boolean = false
+        var settled: Boolean = false,
+        val baseScale: Float = 1f
     )
 
     private val shards: MutableList<ShardState> = mutableListOf()
@@ -189,6 +226,60 @@ class JarController {
 
     // --- Queued one-shot inputs ------------------------------------------------
     private var shakeQueued: Boolean = false
+
+    // --- v3: pause, camera tween, add-ritual tracking, adaptive quality ------
+    private var paused: Boolean = false
+    private var fallbackActions: JarFallbackActions? = null
+
+    private class CameraTween(
+        val fromAzimuth: Float,
+        val fromPolar: Float,
+        val fromDistance: Float,
+        val toAzimuth: Float,
+        val toPolar: Float,
+        val toDistance: Float,
+        val durationSeconds: Float,
+        var t: Float = 0f
+    )
+
+    private var cameraTween: CameraTween? = null
+    private var pendingDropNoteId: Long? = null
+    private var pendingDropAt: Float = -1f
+    private var droppingNoteId: Long? = null
+    private var queuedRitualNoteId: Long? = null
+    private var frameTimeEmaMs: Float = 16f
+    private var slowFrameStreak: Int = 0
+    private var adaptiveStepDownDone: Boolean = false
+    private var filamentView: com.google.android.filament.View? = null
+
+    /** True while the lid is open (or opening). */
+    val isLidOpen: Boolean get() = lidTargetOpen && !lidFlying
+
+    /** True after the break ceremony has shattered the jar. */
+    val isBroken: Boolean
+        get() = breakPhase == BreakPhase.SHATTERED || breakPhase == BreakPhase.DONE
+
+    /** Number of slips currently simulated in the jar. */
+    val slipCount: Int get() = world.bodies.size
+
+    /** Pauses physics/animation (e.g. lifecycle ON_PAUSE). Rendering continues. */
+    fun setPaused(value: Boolean) {
+        paused = value
+        if (!value) lastFrameNanos = 0L
+    }
+
+    internal fun registerFallbackActions(actions: JarFallbackActions?) {
+        fallbackActions = actions
+        val queued = queuedRitualNoteId
+        if (actions != null && queued != null) {
+            queuedRitualNoteId = null
+            actions.playAddRitual(queued)
+        }
+    }
+
+    internal fun setFilamentView(view: com.google.android.filament.View?) {
+        filamentView = view
+    }
 
     // =========================================================================
     // Lifecycle
@@ -225,7 +316,9 @@ class JarController {
         shardGeometries = listOf(
             createFilamentGeometry(engine, shardGeometry(0.16f, 0.02f)),
             createFilamentGeometry(engine, shardGeometry(0.22f, 0.03f)),
-            createFilamentGeometry(engine, shardGeometry(0.12f, 0.015f))
+            createFilamentGeometry(engine, shardGeometry(0.12f, 0.015f)),
+            createFilamentGeometry(engine, shardGeometry(0.19f, 0.045f)),
+            createFilamentGeometry(engine, shardGeometry(0.10f, 0.01f))
         )
 
         jarNode = createMeshNode(engine, jarGeo!!, materials.glassInstance, castShadows = false, receiveShadows = false)
@@ -239,6 +332,26 @@ class JarController {
         createMotes(engine, materials)
         for (body in world.bodies) createSlipNode(body)
         updateLidTransform()
+        queuedRitualNoteId?.let { queued ->
+            queuedRitualNoteId = null
+            playAddRitual(queued)
+        }
+        JarRendererDiagnostics.update(
+            JarRendererState(
+                kind = if (materials.glassHasCrackSampler) {
+                    JarRendererKind.FILAMENT
+                } else {
+                    JarRendererKind.FILAMENT_SIMPLE_GLASS
+                },
+                failureReason = listOfNotNull(
+                    materials.glassFailureReason,
+                    JarSharedResources.lastFailureReason
+                ).joinToString("; ").ifBlank { null },
+                qualityTier = tier.name,
+                glassShaderActive = materials.glassHasCrackSampler,
+                refractionActive = materials.glassRefractionActive
+            )
+        )
     }
 
     fun detach() {
@@ -292,6 +405,7 @@ class JarController {
         moteGeometry = null
         shardGeometries = emptyList()
         engine = null
+        filamentView = null
         materials = null
         filamentScene = null
         cameraNode = null
@@ -301,15 +415,18 @@ class JarController {
     private fun configureLights(engine: Engine, keyLightNode: LightNode) {
         val lightManager = engine.lightManager
 
-        // Key light: warm directional with shadows (except LITE).
+        // Key light: neutral-white directional with shadows (except LITE).
+        // v2's warm key (1.0, 0.94, 0.84) + amber rim (1.0, 0.88, 0.70)
+        // were core ingredients of the brown cast; v3 studio light is
+        // white/ice only.
         // Filament 1.68's Java LightManager has no setShadowOptions(); shadow
         // options are build-time only, so rebuild SceneView's default light
         // component on the same entity with our shadow map size.
         lightManager.destroy(keyLightNode.entity)
         val keyBuilder = LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1.0f, 0.94f, 0.84f)
+            .color(1.0f, 1.0f, 1.0f)
             .intensity(KEY_INTENSITY)
-            .direction(-0.45f, -0.85f, -0.35f)
+            .direction(-0.50f, -0.80f, -0.30f)
         if (tier == ResolvedTier.LITE) {
             keyBuilder.castShadows(false)
         } else {
@@ -324,7 +441,7 @@ class JarController {
         // LightManager directly on plain nodes (version-proof).
         val fill = Node(engine)
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(0.92f, 0.95f, 1.0f)
+            .color(0.90f, 0.94f, 1.0f)
             .intensity(FILL_INTENSITY)
             .direction(0.35f, -0.25f, -0.9f)
             .castShadows(false)
@@ -335,7 +452,7 @@ class JarController {
         // Rim light: from behind-top to edge the glass.
         val rim = Node(engine)
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1.0f, 0.88f, 0.70f)
+            .color(0.94f, 0.97f, 1.0f)
             .intensity(RIM_INTENSITY)
             .direction(0.15f, -0.55f, 0.85f)
             .castShadows(false)
@@ -418,9 +535,12 @@ class JarController {
                 if (firstSync) {
                     world.placeInPile(body, index)
                 } else {
-                    // A genuinely new slip: open the lid and drop it in.
+                    // A genuinely new slip: add ritual (lid, focus, drop).
                     openLid(autoClose = true)
+                    focusCamera()
                     world.spawnFalling(body)
+                    droppingNoteId = body.noteId
+                    feedback.onSlipDrop()
                 }
                 createSlipNode(body)
             }
@@ -437,13 +557,50 @@ class JarController {
     }
 
     fun openLidSignal() {
+        if (engine == null) {
+            fallbackActions?.openLid()
+            return
+        }
         if (breakPhase == BreakPhase.DONE) resetJar()
         openLid(autoClose = true)
     }
 
     fun newSlipSignal(noteId: Long) {
+        playAddRitual(noteId)
+    }
+
+    /**
+     * The signature add ritual: lid springs open, camera glides in toward
+     * the jar, then the slip spawns above the rim, tumbles through the
+     * mouth and settles into the pile ([JarFeedbackSink.onSlipDrop] at
+     * release, [JarFeedbackSink.onSlipSettled] when it comes to rest, lid
+     * auto-closes after). Safe to call before the note syncs — the body is
+     * created here and [syncNotes] will adopt it.
+     */
+    fun playAddRitual(noteId: Long) {
+        if (engine == null) {
+            val actions = fallbackActions
+            if (actions != null) {
+                actions.playAddRitual(noteId)
+            } else {
+                // Called before the jar composed: run it on attach/register.
+                queuedRitualNoteId = noteId
+            }
+            return
+        }
         if (breakPhase == BreakPhase.DONE) resetJar()
+        if (breakPhase == BreakPhase.CRACKING || breakPhase == BreakPhase.SHATTERED) return
         openLid(autoClose = true)
+        focusCamera()
+        // Brief beat with the lid opening before the slip appears.
+        pendingDropNoteId = noteId
+        pendingDropAt = elapsedSeconds + if (reducedMotion) 0.05f else 0.38f
+    }
+
+    private fun releasePendingDrop() {
+        val noteId = pendingDropNoteId ?: return
+        pendingDropNoteId = null
+        pendingDropAt = -1f
         val existing = world.bodyById(noteId)
         if (existing != null) {
             if (!existing.extracting) world.spawnFalling(existing)
@@ -453,15 +610,100 @@ class JarController {
             world.spawnFalling(body)
             createSlipNode(body)
         }
+        droppingNoteId = noteId
+        feedback.onSlipDrop()
+    }
+
+    /** Opens the lid with its spring (stays open until [closeLid]). */
+    fun openLid() {
+        if (engine == null) fallbackActions?.openLid() else openLid(autoClose = false)
+    }
+
+    /** Closes the lid with its spring. */
+    fun closeLid() {
+        if (engine == null) fallbackActions?.closeLid() else closeLidInternal()
+    }
+
+    /** Toggles the lid (same as tapping it). */
+    fun toggleLid() {
+        if (engine == null) fallbackActions?.toggleLid() else toggleLidInternal()
+    }
+
+    /** Extracts and unfolds a slip by note id. No-op (locked cue) when sealed. */
+    fun extractSlip(noteId: Long) {
+        if (engine == null) {
+            fallbackActions?.extractSlip(noteId)
+            return
+        }
+        if (sealed) {
+            feedback.onSealedSlipTap()
+            return
+        }
+        world.bodyById(noteId)?.let { startExtraction(it) }
+    }
+
+    /** Stirs the pile (same as a device shake). */
+    fun shakeJar(strength: Float = 1f) {
+        if (engine == null) {
+            fallbackActions?.shakeJar(strength)
+            return
+        }
+        if (breakPhase == BreakPhase.IDLE || breakPhase == BreakPhase.DONE) {
+            world.shake(if (reducedMotion) strength * 0.45f else strength)
+            feedback.onShake()
+        }
+    }
+
+    /**
+     * Glides the camera toward a three-quarter view of the jar (used by the
+     * add ritual and break ceremony; UI may call it for a "focus" moment).
+     * Camera moves never affect gravity — gravity is sensor-only.
+     */
+    fun focusCamera(
+        azimuth: Float? = null,
+        polar: Float = REST_POLAR,
+        distance: Float = FOCUS_DISTANCE,
+        durationSeconds: Float = 0.9f
+    ) {
+        if (reducedMotion) {
+            this.polar = polar.clamp(MIN_POLAR, MAX_POLAR)
+            this.distance = distance.clamp(MIN_DISTANCE, MAX_DISTANCE)
+            if (azimuth != null) this.azimuth = azimuth
+            cameraTween = null
+            return
+        }
+        cameraTween = CameraTween(
+            fromAzimuth = this.azimuth,
+            fromPolar = this.polar,
+            fromDistance = this.distance,
+            toAzimuth = azimuth ?: this.azimuth,
+            toPolar = polar.clamp(MIN_POLAR, MAX_POLAR),
+            toDistance = distance.clamp(MIN_DISTANCE, MAX_DISTANCE),
+            durationSeconds = durationSeconds.coerceAtLeast(0.05f)
+        )
+        azimuthVel = 0f
+        polarVel = 0f
+        distanceVel = 0f
+    }
+
+    /** Break ceremony entry point for BreakJarScreen (alias of [startBreak]). */
+    fun breakJar() {
+        startBreak()
     }
 
     fun startBreak() {
+        if (engine == null) {
+            fallbackActions?.breakJar()
+            return
+        }
         if (breakPhase != BreakPhase.IDLE) return
         cancelExtraction()
         breakPhase = BreakPhase.CRACKING
         breakT = 0f
         breakNotified = false
         crackStepShown = -1
+        // Cinematic move: glide closer and slightly lower while cracks spread.
+        focusCamera(polar = 1.12f, distance = 2.15f, durationSeconds = 1.4f)
         feedback.onSlipCollision(0.85f)
     }
 
@@ -476,6 +718,7 @@ class JarController {
 
     fun onOrbitStart() {
         orbiting = true
+        cameraTween = null
         azimuthVel = 0f
         polarVel = 0f
         distanceVel = 0f
@@ -511,31 +754,31 @@ class JarController {
     fun onTap(x: Float, y: Float) {
         if (breakPhase == BreakPhase.CRACKING || breakPhase == BreakPhase.SHATTERED) return
         if (hitLid(x, y)) {
-            toggleLid()
+            toggleLidInternal()
             return
         }
         val body = pickSlip(x, y)
         if (body != null) {
             startExtraction(body)
         } else {
+            // onFrame fires onShake when the queued shake runs.
             shakeQueued = true
-            feedback.onShake()
         }
     }
 
     fun onLongPress(x: Float, y: Float) {
         if (breakPhase == BreakPhase.CRACKING || breakPhase == BreakPhase.SHATTERED) return
         if (hitLid(x, y)) {
-            toggleLid()
+            toggleLidInternal()
             return
         }
         pickSlip(x, y)?.let { startExtraction(it) }
     }
 
     fun onDoubleTap() {
-        azimuth = 0.55f
+        azimuth = REST_AZIMUTH
         polar = REST_POLAR
-        distance = 2.9f
+        distance = REST_DISTANCE
         azimuthVel = 0f
         polarVel = 0f
         distanceVel = 0f
@@ -605,9 +848,9 @@ class JarController {
     // Lid
     // =========================================================================
 
-    private fun toggleLid() {
+    private fun toggleLidInternal() {
         if (lidFlying) return
-        if (lidTargetOpen) closeLid() else openLid(autoClose = false)
+        if (lidTargetOpen) closeLidInternal() else openLid(autoClose = false)
     }
 
     private fun openLid(autoClose: Boolean) {
@@ -619,7 +862,7 @@ class JarController {
         lidAutoCloseAt = if (autoClose) elapsedSeconds + 2.4f else -1f
     }
 
-    private fun closeLid() {
+    private fun closeLidInternal() {
         if (lidFlying) return
         if (lidTargetOpen) {
             lidTargetOpen = false
@@ -634,7 +877,7 @@ class JarController {
             return
         }
         if (lidAutoCloseAt > 0f && elapsedSeconds >= lidAutoCloseAt) {
-            closeLid()
+            closeLidInternal()
         }
         val target = if (lidTargetOpen) 1f else 0f
         if (reducedMotion) {
@@ -687,6 +930,12 @@ class JarController {
     // =========================================================================
 
     private fun startExtraction(body: SlipBody) {
+        if (sealed) {
+            // Sealed slips never reveal text: soft locked cue, gentle stir,
+            // and onSlipSelected is never fired.
+            feedback.onSealedSlipTap()
+            return
+        }
         if (extractionPhase != ExtractionPhase.NONE) return
         if (breakPhase == BreakPhase.CRACKING || breakPhase == BreakPhase.SHATTERED) return
         if (breakPhase == BreakPhase.IDLE && !body.escaped) openLid(autoClose = false)
@@ -886,13 +1135,14 @@ class JarController {
         spawnShards()
         world.containmentEnabled = false
         world.spillImpulse()
+        feedback.onShatter()
         feedback.onSlipCollision(1f)
     }
 
     private fun spawnShards() {
         val eng = engine ?: return
         val mats = materials ?: return
-        val shardCount = if (tier == ResolvedTier.LITE) 14 else 26
+        val shardCount = if (tier == ResolvedTier.LITE) 16 else 34
         repeat(shardCount) { index ->
             val geometry = shardGeometries[index % shardGeometries.size]
             val node = createMeshNode(eng, geometry, mats.glassInstance, castShadows = false, receiveShadows = false)
@@ -919,12 +1169,13 @@ class JarController {
                     (random.nextFloat() - 0.5f) * 11f,
                     (random.nextFloat() - 0.5f) * 11f,
                     (random.nextFloat() - 0.5f) * 11f
-                )
+                ),
+                baseScale = 0.65f + random.nextFloat() * 0.85f
             )
             shards.add(shard)
             shardNodes.add(node)
             childNodes?.add(node)
-            syncNodeTransform(node, position, orientation, 1f)
+            syncNodeTransform(node, position, orientation, shard.baseScale)
         }
     }
 
@@ -957,7 +1208,7 @@ class JarController {
             }
             // Settled shards shrink away after a beat.
             val shrinkStart = 1.9f
-            val scale = if (shard.age > shrinkStart) {
+            val scale = shard.baseScale * if (shard.age > shrinkStart) {
                 (1f - (shard.age - shrinkStart) / 0.7f).clamp(0f, 1f)
             } else {
                 1f
@@ -974,7 +1225,15 @@ class JarController {
     }
 
     /** Restores an intact jar (new jar year / first slip after a break). */
-    private fun resetJar() {
+    fun resetJar() {
+        if (engine == null) {
+            fallbackActions?.resetJar()
+            return
+        }
+        resetJarInternal()
+    }
+
+    private fun resetJarInternal() {
         val eng = engine ?: return
         val mats = materials ?: return
         val geometry = jarGeo ?: return
@@ -1009,6 +1268,10 @@ class JarController {
 
     fun onFrame(frameTimeNanos: Long) {
         val eng = engine ?: return
+        if (paused) {
+            lastFrameNanos = frameTimeNanos
+            return
+        }
         val dt = if (lastFrameNanos == 0L) {
             0.016f
         } else {
@@ -1033,6 +1296,10 @@ class JarController {
             }
         }
 
+        if (pendingDropAt > 0f && elapsedSeconds >= pendingDropAt) {
+            releasePendingDrop()
+        }
+
         updateCamera(dt)
         updateLid(dt)
 
@@ -1046,6 +1313,8 @@ class JarController {
         updateBreak(dt)
         updateMotes(dt)
         updateLightShimmer()
+        updateDropSettle()
+        updateAdaptiveQuality(dt)
 
         // Sync slip nodes from physics bodies.
         for (body in world.bodies) {
@@ -1061,19 +1330,75 @@ class JarController {
         }
         val aspect = viewportWidth.toFloat() / viewportHeight.toFloat()
         cameraNode?.camera?.setProjection(FOV_DEGREES, aspect.toDouble(), 0.08, 40.0, Camera.Fov.VERTICAL)
-        cameraNode?.camera?.setExposure(16f, 1f / 125f, 100f)
+        // f/13 (v2: f/16): half a stop brighter to offset the lower IBL
+        // wash; contrast now comes from lighting ratios, not exposure crush.
+        cameraNode?.camera?.setExposure(13f, 1f / 125f, 100f)
+    }
+
+    /** Fires the settle beat once a dropped slip comes to rest in the pile. */
+    private fun updateDropSettle() {
+        val noteId = droppingNoteId ?: return
+        val body = world.bodyById(noteId)
+        if (body == null) {
+            droppingNoteId = null
+            return
+        }
+        if (body.sleeping && !body.escaped) {
+            droppingNoteId = null
+            feedback.onSlipSettled()
+        }
+    }
+
+    /**
+     * Adaptive quality: if frames stay slow (EMA > 26 ms for ~2 s), step
+     * down once — refraction off, motes hidden — rather than janking.
+     * Dynamic resolution (view-level) handles the rest.
+     */
+    private fun updateAdaptiveQuality(dt: Float) {
+        if (adaptiveStepDownDone || tier == ResolvedTier.LITE) return
+        frameTimeEmaMs = frameTimeEmaMs * 0.95f + (dt * 1000f) * 0.05f
+        if (frameTimeEmaMs > 26f) {
+            slowFrameStreak++
+        } else {
+            slowFrameStreak = 0
+        }
+        if (slowFrameStreak > 120) {
+            adaptiveStepDownDone = true
+            filamentView?.setScreenSpaceRefractionEnabled(false)
+            for (mote in motes) {
+                childNodes?.remove(mote.node)
+                engine?.let { destroyMeshNode(it, mote.node) }
+            }
+            motes.clear()
+            moteNodes.clear()
+            JarRendererDiagnostics.updateAdaptiveStepDown()
+            Log.w(JAR_LOG_TAG, "Adaptive step-down: refraction off, motes hidden (EMA ${frameTimeEmaMs}ms)")
+        }
     }
 
     private fun updateCamera(dt: Float) {
-        if (!orbiting && !reducedMotion) {
+        val tween = cameraTween
+        if (tween != null && !orbiting) {
+            tween.t += dt / tween.durationSeconds
+            val eased = easeInOutCubic(tween.t.clamp(0f, 1f))
+            azimuth = tween.fromAzimuth + (tween.toAzimuth - tween.fromAzimuth) * eased
+            polar = tween.fromPolar + (tween.toPolar - tween.fromPolar) * eased
+            distance = tween.fromDistance + (tween.toDistance - tween.fromDistance) * eased
+            if (tween.t >= 1f) cameraTween = null
+        } else if (!orbiting && !reducedMotion) {
             azimuth += azimuthVel * dt
             azimuthVel *= exp(-2.1f * dt)
-            // Spring settle: polar eases back to the rest angle, distance keeps its glide.
-            val springAccel = (REST_POLAR - polar) * 5.5f
+            // Gentle spring settle toward the rest elevation (v3: weaker
+            // than v2 so the user's chosen angle mostly persists).
+            val springAccel = (REST_POLAR - polar) * 2.2f
             polarVel = (polarVel + springAccel * dt) * exp(-2.6f * dt)
             polar = (polar + polarVel * dt).clamp(MIN_POLAR, MAX_POLAR)
             distance = (distance + distanceVel * dt).clamp(MIN_DISTANCE, MAX_DISTANCE)
             distanceVel *= exp(-3f * dt)
+            // Cinematic slow orbit while the jar breaks.
+            if (breakPhase == BreakPhase.CRACKING || breakPhase == BreakPhase.SHATTERED) {
+                azimuth += dt * 0.16f
+            }
         }
 
         val target = Float3(0f, CAMERA_TARGET_Y, 0f)
@@ -1114,10 +1439,10 @@ class JarController {
         val eng = engine ?: return
         if (keyLightEntity == 0) return
         val instance = eng.lightManager.getInstance(keyLightEntity)
-        val shimmer = 1f + sin(elapsedSeconds * 0.7f) * 0.035f + sin(elapsedSeconds * 1.9f) * 0.015f
+        val shimmer = 1f + sin(elapsedSeconds * 0.7f) * 0.018f + sin(elapsedSeconds * 1.9f) * 0.008f
         eng.lightManager.setIntensity(instance, KEY_INTENSITY * shimmer)
-        val wobble = sin(elapsedSeconds * 0.23f) * 0.012f
-        eng.lightManager.setDirection(instance, -0.45f + wobble, -0.85f, -0.35f + wobble * 0.6f)
+        val wobble = sin(elapsedSeconds * 0.23f) * 0.008f
+        eng.lightManager.setDirection(instance, -0.50f + wobble, -0.80f, -0.30f + wobble * 0.6f)
     }
 
     private fun syncNodeTransform(node: Node, position: Float3, orientation: Quat, scale: Float) {
@@ -1127,20 +1452,29 @@ class JarController {
     }
 
     companion object {
-        private const val FOV_DEGREES = 42.0
-        private const val FOV_RADIANS = 0.73304f
-        private const val CAMERA_TARGET_Y = 0.55f
-        private const val REST_POLAR = 1.08f
-        private const val MIN_POLAR = 0.38f
-        private const val MAX_POLAR = 1.42f
-        private const val MIN_DISTANCE = 1.7f
-        private const val MAX_DISTANCE = 4.4f
+        // v3 framing: slightly longer lens (40 deg), closer, and a touch
+        // higher (polar 1.02 = ~32 deg elevation) so the circular opening,
+        // interior, walls and thick base read simultaneously and the jar
+        // fills the frame instead of floating small in a gradient panel.
+        private const val FOV_DEGREES = 40.0
+        private const val FOV_RADIANS = 0.69813f
+        private const val CAMERA_TARGET_Y = 0.52f
+        private const val REST_AZIMUTH = 0.50f
+        private const val REST_POLAR = 1.02f
+        private const val REST_DISTANCE = 2.55f
+        private const val FOCUS_DISTANCE = 2.30f
+        private const val MIN_POLAR = 0.32f
+        private const val MAX_POLAR = 1.45f
+        private const val MIN_DISTANCE = 1.55f
+        private const val MAX_DISTANCE = 3.6f
         private const val LID_OPEN_ANGLE = 1.85f
         // Lid origin sits 22mm below the rim top when closed (ceiling rests on the rim).
         private const val LID_CENTRE_Y = -0.022f
-        private const val GROUND_RADIUS = 1.55f
-        private const val KEY_INTENSITY = 62000f
-        private const val FILL_INTENSITY = 17000f
-        private const val RIM_INTENSITY = 34000f
+        private const val GROUND_RADIUS = 1.85f
+        // Neutral studio ratios: strong white key, weak cool fill (shadow
+        // side stays readable but modelled), bright rim for glass edges.
+        private const val KEY_INTENSITY = 58000f
+        private const val FILL_INTENSITY = 11000f
+        private const val RIM_INTENSITY = 42000f
     }
 }
