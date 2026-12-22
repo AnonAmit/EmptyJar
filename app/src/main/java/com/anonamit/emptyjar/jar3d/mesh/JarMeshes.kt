@@ -28,9 +28,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Procedural geometry for the jar scene: lathe-turned glass jar with screw
- * threads, a knurled metal lid, bent paper slips, a ground disc, dust-mote
- * quads and glass shards. Everything is generated in code — no model files.
+ * Procedural geometry for the jar scene (v3): lathe-turned glass jar with
+ * thick base, curved shoulder, narrow neck and rolled rim; brushed-metal
+ * lid; thin-box curled paper slips; ground disc; dust-mote quads; glass
+ * shards. Everything is generated in code — no model files.
  *
  * Vertex layout is interleaved: position (3f), tangents quaternion (4f), uv (2f).
  */
@@ -326,74 +327,96 @@ fun latheGeometry(
     return GeometryData(positions, normals, uvs, indices)
 }
 
-/** The glass jar: thick base, curved walls, shoulder, rim and screw threads. */
+/**
+ * The glass jar (v3): procedural lathe with a visibly thick base (with a
+ * concave punt underneath), gently tapered walls, a curved shoulder, a
+ * narrow neck, a rolled rim bead around the circular opening, and full
+ * interior + exterior surfaces so wall thickness reads from every angle.
+ * Dimensions stay in sync with physics JarDims (belly outer 0.468, inner
+ * 0.415, neck inner 0.265, rim top 1.075, inner floor 0.10).
+ */
 fun jarGeometry(segments: Int): GeometryData {
     val profile = listOf(
-        0.000f to 0.000f,
-        0.200f to 0.000f,
-        0.320f to 0.004f,
-        0.400f to 0.020f,
-        0.445f to 0.060f,
-        0.462f to 0.140f,
+        // Underside: centre punt (concave) out to the contact ring.
+        0.000f to 0.018f,
+        0.160f to 0.016f,
+        0.280f to 0.010f,
+        0.360f to 0.002f,
+        0.415f to 0.000f,
+        // Beveled bottom edge up into the outer wall.
+        0.448f to 0.012f,
+        0.464f to 0.045f,
+        0.468f to 0.110f,
         0.468f to 0.300f,
-        0.468f to 0.500f,
-        0.460f to 0.660f,
-        0.440f to 0.780f,
-        0.405f to 0.870f,
-        0.355f to 0.940f,
-        0.318f to 0.985f,
-        0.310f to 1.020f,
-        0.310f to 1.050f,
-        0.315f to 1.065f,
+        0.466f to 0.500f,
+        0.458f to 0.660f,
+        // Curved shoulder narrowing to the neck.
+        0.440f to 0.775f,
+        0.408f to 0.868f,
+        0.362f to 0.938f,
+        0.326f to 0.982f,
+        0.314f to 1.012f,
+        0.312f to 1.038f,
+        // Rolled rim bead around the opening.
+        0.322f to 1.056f,
+        0.318f to 1.070f,
         0.300f to 1.075f,
-        0.272f to 1.075f,
-        0.265f to 1.050f,
-        0.265f to 1.000f,
-        0.280f to 0.950f,
-        0.320f to 0.885f,
-        0.365f to 0.810f,
-        0.400f to 0.700f,
-        0.415f to 0.550f,
-        0.418f to 0.380f,
-        0.412f to 0.220f,
-        0.395f to 0.130f,
-        0.350f to 0.095f,
-        0.200f to 0.085f,
-        0.000f to 0.085f
+        0.276f to 1.073f,
+        0.266f to 1.058f,
+        // Interior neck, shoulder and wall (wall thickness ~0.05 belly).
+        0.265f to 1.005f,
+        0.278f to 0.952f,
+        0.318f to 0.888f,
+        0.364f to 0.812f,
+        0.398f to 0.702f,
+        0.413f to 0.550f,
+        0.415f to 0.380f,
+        0.410f to 0.225f,
+        0.394f to 0.148f,
+        // Thick interior floor (0.10 of solid glass under the slips).
+        0.348f to 0.112f,
+        0.200f to 0.100f,
+        0.000f to 0.100f
     )
-    return latheGeometry(profile, segments, profileSamples = 120, vScale = 1f / 1.075f) { theta, y, r ->
-        // Helical screw thread on the outer neck band.
-        if (y in 0.982f..1.052f && r > 0.29f) {
-            val band = smoothstep(0.982f, 0.995f, y) * (1f - smoothstep(1.040f, 1.052f, y))
-            val phase = theta / TWO_PI + (y - 0.982f) / 0.070f * 2.2f
+    return latheGeometry(profile, segments, profileSamples = 150, vScale = 1f / 1.075f) { theta, y, r ->
+        // Helical screw thread on the outer neck band (below the rim bead).
+        if (y in 0.985f..1.040f && r > 0.29f) {
+            val band = smoothstep(0.985f, 0.996f, y) * (1f - smoothstep(1.028f, 1.040f, y))
+            val phase = theta / TWO_PI + (y - 0.985f) / 0.055f * 2.2f
             val ridge = (0.5f + 0.5f * sin(phase * TWO_PI)).pow(1.6f)
-            r + ridge * 0.0075f * band
+            r + ridge * 0.0065f * band
         } else {
             r
         }
     }
 }
 
-/** The screw lid: domed top, knurled skirt, hollow underside. Local origin at lid centre. */
+/**
+ * The lid (v3): a premium brushed-silver cap — softly domed top with a
+ * recessed centre panel and beveled edge, fine knurled skirt, hollow
+ * underside. Neutral metal only; v2's brass/amber lid is gone.
+ * Local origin at lid centre.
+ */
 fun lidGeometry(segments: Int): GeometryData {
     val profile = listOf(
-        0.000f to 0.055f,
-        0.120f to 0.058f,
-        0.240f to 0.055f,
-        0.310f to 0.045f,
-        0.340f to 0.030f,
-        0.350f to 0.010f,
-        0.350f to -0.035f,
-        0.342f to -0.045f,
-        0.325f to -0.045f,
-        0.325f to 0.000f,
+        0.000f to 0.050f,
+        0.150f to 0.050f,
+        0.235f to 0.052f,
+        0.285f to 0.058f,
+        0.325f to 0.052f,
+        0.346f to 0.034f,
+        0.352f to 0.008f,
+        0.352f to -0.034f,
+        0.344f to -0.045f,
+        0.326f to -0.045f,
+        0.326f to 0.000f,
         0.300f to 0.020f,
         0.000f to 0.022f
     )
-    return latheGeometry(profile, segments, profileSamples = 48, vScale = 1f) { theta, y, r ->
-        // Knurling on the skirt.
-        if (y in -0.038f..0.012f && r > 0.34f) {
-            r + sin(theta * 72f) * 0.0022f
+    return latheGeometry(profile, segments, profileSamples = 56, vScale = 1f) { theta, y, r ->
+        // Fine knurling on the skirt.
+        if (y in -0.036f..0.010f && r > 0.345f) {
+            r + sin(theta * 96f) * 0.0018f
         } else {
             r
         }
@@ -408,40 +431,58 @@ const val SLIP_WIDTH = 0.27f
 const val SLIP_HEIGHT = 0.17f
 
 /**
- * A bent paper slip: 3x2 segment grid curled by [curl] (0 = flat, 1 = resting
- * curl) with a slight [twist]. Built double-sided so it reads from any angle.
- * Local space: X = width, Z = height, +Y = paper normal.
+ * A paper slip as a real thin box (v3): curled front and back faces joined
+ * by edge strips, so the slip has visible thickness and catches light on
+ * its edges instead of reading as a flat quad. 6x4 grid per face with
+ * corner lift + twist. Local space: X = width, Z = height, +Y = normal.
+ * Vertex count depends only on the fixed grid, so the extraction slip can
+ * re-upload bend changes into the same buffer.
  */
 fun slipGeometry(curl: Float, twist: Float): GeometryData {
-    val cols = 4
-    val rows = 3
-    val frontVerts = cols * rows
-    val positions = FloatArray(frontVerts * 2 * 3)
-    val normals = FloatArray(frontVerts * 2 * 3)
-    val uvs = FloatArray(frontVerts * 2 * 2)
+    val cols = 6
+    val rows = 4
+    val thickness = 0.0035f
+    val faceVerts = cols * rows
+    // Perimeter loop (front-face indices) for the edge strips.
+    val perimeter = mutableListOf<Int>()
+    for (col in 0 until cols) perimeter.add(col)
+    for (row in 1 until rows) perimeter.add(row * cols + (cols - 1))
+    for (col in cols - 2 downTo 0) perimeter.add((rows - 1) * cols + col)
+    for (row in rows - 2 downTo 1) perimeter.add(row * cols)
+    val edgeVerts = perimeter.size * 2
+    val vertexCount = faceVerts * 2 + edgeVerts
+    val positions = FloatArray(vertexCount * 3)
+    val normals = FloatArray(vertexCount * 3)
+    val uvs = FloatArray(vertexCount * 2)
 
     fun bendY(x: Float, z: Float): Float {
         val nx = x / (SLIP_WIDTH * 0.5f)
         val nz = z / (SLIP_HEIGHT * 0.5f)
-        val arch = (1f - nx * nx) * 0.020f
-        val edgeLift = (nz * nz) * 0.006f
-        val twistLift = nx * nz * 0.008f * twist
-        return (arch + edgeLift + twistLift) * curl
+        val arch = (1f - nx * nx) * 0.018f
+        val edgeLift = (nz * nz) * 0.008f
+        val cornerLift = (nx * nx * nz * nz) * 0.012f
+        val twistLift = nx * nz * 0.009f * twist
+        return (arch + edgeLift + cornerLift + twistLift) * curl
+    }
+
+    fun facePos(col: Int, row: Int, back: Boolean): Float3 {
+        val x = -SLIP_WIDTH * 0.5f + SLIP_WIDTH * col.toFloat() / (cols - 1).toFloat()
+        val z = -SLIP_HEIGHT * 0.5f + SLIP_HEIGHT * row.toFloat() / (rows - 1).toFloat()
+        val y = bendY(x, z) + if (back) -thickness else 0f
+        return Float3(x, y, z)
     }
 
     fun fillVertex(index: Int, col: Int, row: Int, back: Boolean) {
-        val x = -SLIP_WIDTH * 0.5f + SLIP_WIDTH * col.toFloat() / (cols - 1).toFloat()
-        val z = -SLIP_HEIGHT * 0.5f + SLIP_HEIGHT * row.toFloat() / (rows - 1).toFloat()
-        val y = bendY(x, z) + if (back) -0.0016f else 0f
-        positions[index * 3] = x
-        positions[index * 3 + 1] = y
-        positions[index * 3 + 2] = z
+        val pos = facePos(col, row, back)
+        positions[index * 3] = pos.x
+        positions[index * 3 + 1] = pos.y
+        positions[index * 3 + 2] = pos.z
         uvs[index * 2] = col.toFloat() / (cols - 1).toFloat()
         uvs[index * 2 + 1] = row.toFloat() / (rows - 1).toFloat()
 
         val e = 0.01f
-        val dx = (bendY(x + e, z) - bendY(x - e, z)) / (2f * e)
-        val dz = (bendY(x, z + e) - bendY(x, z - e)) / (2f * e)
+        val dx = (bendY(pos.x + e, pos.z) - bendY(pos.x - e, pos.z)) / (2f * e)
+        val dz = (bendY(pos.x, pos.z + e) - bendY(pos.x, pos.z - e)) / (2f * e)
         var n = Float3(-dx, 1f, -dz).normalized()
         if (back) n = n * -1f
         normals[index * 3] = n.x
@@ -452,12 +493,39 @@ fun slipGeometry(curl: Float, twist: Float): GeometryData {
     for (row in 0 until rows) {
         for (col in 0 until cols) {
             fillVertex(row * cols + col, col, row, back = false)
-            fillVertex(frontVerts + row * cols + col, col, row, back = true)
+            fillVertex(faceVerts + row * cols + col, col, row, back = true)
+        }
+    }
+
+    // Edge strip vertices: front/back copies of each perimeter point with
+    // outward-facing normals (away from the slip centre in the XZ plane).
+    val edgeBase = faceVerts * 2
+    for ((i, faceIndex) in perimeter.withIndex()) {
+        val col = faceIndex % cols
+        val row = faceIndex / cols
+        val front = facePos(col, row, back = false)
+        val backPos = facePos(col, row, back = true)
+        var outward = Float3(front.x, 0f, front.z)
+        outward = if (outward.lengthSquared() < 1e-8f) Float3(1f, 0f, 0f) else outward.normalized()
+        val fi = edgeBase + i * 2
+        val bi = fi + 1
+        positions[fi * 3] = front.x
+        positions[fi * 3 + 1] = front.y
+        positions[fi * 3 + 2] = front.z
+        positions[bi * 3] = backPos.x
+        positions[bi * 3 + 1] = backPos.y
+        positions[bi * 3 + 2] = backPos.z
+        for (idx in intArrayOf(fi, bi)) {
+            normals[idx * 3] = outward.x
+            normals[idx * 3 + 1] = 0f
+            normals[idx * 3 + 2] = outward.z
+            uvs[idx * 2] = col.toFloat() / (cols - 1).toFloat()
+            uvs[idx * 2 + 1] = row.toFloat() / (rows - 1).toFloat()
         }
     }
 
     val quadCount = (cols - 1) * (rows - 1)
-    val indices = IntArray(quadCount * 12)
+    val indices = IntArray(quadCount * 12 + perimeter.size * 6)
     var w = 0
     for (row in 0 until rows - 1) {
         for (col in 0 until cols - 1) {
@@ -473,10 +541,10 @@ fun slipGeometry(curl: Float, twist: Float): GeometryData {
             indices[w++] = d
             indices[w++] = c
             // Back: reversed winding.
-            val ba = frontVerts + a
-            val bb = frontVerts + b
-            val bc = frontVerts + c
-            val bd = frontVerts + d
+            val ba = faceVerts + a
+            val bb = faceVerts + b
+            val bc = faceVerts + c
+            val bd = faceVerts + d
             indices[w++] = ba
             indices[w++] = bb
             indices[w++] = bd
@@ -484,6 +552,19 @@ fun slipGeometry(curl: Float, twist: Float): GeometryData {
             indices[w++] = bc
             indices[w++] = bd
         }
+    }
+    for (i in perimeter.indices) {
+        val j = (i + 1) % perimeter.size
+        val f0 = edgeBase + i * 2
+        val b0 = f0 + 1
+        val f1 = edgeBase + j * 2
+        val b1 = f1 + 1
+        indices[w++] = f0
+        indices[w++] = b0
+        indices[w++] = f1
+        indices[w++] = f1
+        indices[w++] = b0
+        indices[w++] = b1
     }
     return GeometryData(positions, normals, uvs, indices)
 }
