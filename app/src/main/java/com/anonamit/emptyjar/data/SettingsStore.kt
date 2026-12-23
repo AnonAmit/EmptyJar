@@ -47,7 +47,9 @@ data class JarSettings(
      */
     val appearanceMode: String = "SYSTEM",
     /** True once the home jar gesture hints have been shown (v3, additive, device-local). */
-    val hasSeenJarHints: Boolean = false
+    val hasSeenJarHints: Boolean = false,
+    /** Chosen room backdrop: TEA, LIBRARY or RAINY (v4, device-local). */
+    val roomMode: String = "TEA"
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -70,6 +72,7 @@ class SettingsStore(private val context: Context) {
         val QUALITY_MODE = stringPreferencesKey("quality_mode")
         val APPEARANCE_MODE = stringPreferencesKey("appearance_mode")
         val HAS_SEEN_JAR_HINTS = booleanPreferencesKey("has_seen_jar_hints")
+        val ROOM_MODE = stringPreferencesKey("room_mode")
 
         // Drive sync metadata (not part of JarSettings itself).
         val DEVICE_ID = stringPreferencesKey("sync_device_id")
@@ -92,7 +95,8 @@ class SettingsStore(private val context: Context) {
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
             qualityMode = prefs[Keys.QUALITY_MODE] ?: "AUTO",
             appearanceMode = prefs[Keys.APPEARANCE_MODE] ?: "SYSTEM",
-            hasSeenJarHints = prefs[Keys.HAS_SEEN_JAR_HINTS] ?: false
+            hasSeenJarHints = prefs[Keys.HAS_SEEN_JAR_HINTS] ?: false,
+            roomMode = prefs[Keys.ROOM_MODE] ?: "TEA"
         )
     }
 
@@ -155,6 +159,14 @@ class SettingsStore(private val context: Context) {
             it[Keys.APPEARANCE_MODE] =
                 mode.trim().uppercase().takeIf { m -> m in setOf("SYSTEM", "LIGHT", "DARK") }
                     ?: "SYSTEM"
+        }
+
+    /** [mode] is TEA, LIBRARY or RAINY. Device-local: no sync bump. */
+    suspend fun setRoomMode(mode: String) =
+        context.dataStore.edit {
+            it[Keys.ROOM_MODE] =
+                mode.trim().uppercase().takeIf { m -> m in setOf("TEA", "LIBRARY", "RAINY") }
+                    ?: "TEA"
         }
 
     /** Device-local: no sync bump. */
