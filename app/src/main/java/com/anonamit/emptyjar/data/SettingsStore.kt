@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -60,7 +61,12 @@ data class JarSettings(
      * [soundEnabled] toggle is also on, so the home speaker icon
      * controls music and effects together.
      */
-    val musicEnabled: Boolean = true
+    val musicEnabled: Boolean = true,
+    /**
+     * Ticked steps in the Drive sync setup guide (v4.0.3,
+     * device-local): step ids the user has marked done.
+     */
+    val driveGuideSteps: Set<String> = emptySet()
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -86,6 +92,7 @@ class SettingsStore(private val context: Context) {
         val ROOM_MODE = stringPreferencesKey("room_mode")
         val UI_THEME = stringPreferencesKey("ui_theme")
         val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
+        val DRIVE_GUIDE_STEPS = stringSetPreferencesKey("drive_guide_steps")
 
         // Drive sync metadata (not part of JarSettings itself).
         val DEVICE_ID = stringPreferencesKey("sync_device_id")
@@ -111,7 +118,8 @@ class SettingsStore(private val context: Context) {
             hasSeenJarHints = prefs[Keys.HAS_SEEN_JAR_HINTS] ?: false,
             roomMode = prefs[Keys.ROOM_MODE] ?: "TEA",
             uiTheme = prefs[Keys.UI_THEME] ?: "TEA_CREAM",
-            musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true
+            musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
+            driveGuideSteps = prefs[Keys.DRIVE_GUIDE_STEPS] ?: emptySet()
         )
     }
 
@@ -201,6 +209,18 @@ class SettingsStore(private val context: Context) {
             it[Keys.MUSIC_ENABLED] = value
             it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
         }
+
+    /** Ticks/unticks one Drive setup guide step. Device-local: no sync bump. */
+    suspend fun setDriveGuideStep(stepId: String, done: Boolean) =
+        context.dataStore.edit { prefs ->
+            val current = prefs[Keys.DRIVE_GUIDE_STEPS] ?: emptySet()
+            prefs[Keys.DRIVE_GUIDE_STEPS] =
+                if (done) current + stepId else current - stepId
+        }
+
+    /** Clears all Drive setup guide ticks. Device-local: no sync bump. */
+    suspend fun resetDriveGuideSteps() =
+        context.dataStore.edit { it[Keys.DRIVE_GUIDE_STEPS] = emptySet() }
 
     /** Device-local: no sync bump. */
     suspend fun setHasSeenJarHints(value: Boolean) =

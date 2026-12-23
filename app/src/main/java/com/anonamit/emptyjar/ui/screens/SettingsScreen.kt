@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
@@ -112,7 +113,8 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     viewModel: JarViewModel,
-    onTestBreak: () -> Unit
+    onTestBreak: () -> Unit,
+    onOpenDriveGuide: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
@@ -317,6 +319,21 @@ fun SettingsScreen(
                     onSyncNow = { viewModel.syncNow() },
                     onRestore = { viewModel.restoreFromDrive() },
                     onSignOut = { confirmSignOut = true }
+                )
+                EJRowSeparator()
+                EJListRow(
+                    title = "Drive sync setup guide",
+                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                    subtitle = when {
+                        syncState.isSignedIn ->
+                            "How Drive backup was set up, step by step"
+                        syncState.errorMessage != null ->
+                            "Sign-in not working? Follow the simple setup guide"
+                        else ->
+                            "First time? Simple steps, about 5 minutes"
+                    },
+                    chevron = true,
+                    onClick = onOpenDriveGuide
                 )
             }
             EJSectionGap()

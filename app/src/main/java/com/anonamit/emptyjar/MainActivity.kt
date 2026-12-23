@@ -50,6 +50,7 @@ import com.anonamit.emptyjar.ui.glass.GlassBottomNav
 import com.anonamit.emptyjar.ui.glass.GlassMotion
 import com.anonamit.emptyjar.ui.screens.AddNoteScreen
 import com.anonamit.emptyjar.ui.screens.BreakJarScreen
+import com.anonamit.emptyjar.ui.screens.DriveGuideScreen
 import com.anonamit.emptyjar.ui.screens.JarHomeScreen
 import com.anonamit.emptyjar.ui.screens.NoteDetailScreen
 import com.anonamit.emptyjar.ui.screens.NotesScreen
@@ -273,7 +274,16 @@ private fun EmptyJarNav(viewModel: JarViewModel) {
             composable("settings") {
                 SettingsScreen(
                     viewModel = viewModel,
-                    onTestBreak = { navController.navigate("break") }
+                    onTestBreak = { navController.navigate("break") },
+                    onOpenDriveGuide = { navController.navigate("drive-guide") }
+                )
+            }
+            // Full-screen guide: not a top-level route, so the dock
+            // stays hidden while it is open.
+            composable("drive-guide") {
+                DriveGuideScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

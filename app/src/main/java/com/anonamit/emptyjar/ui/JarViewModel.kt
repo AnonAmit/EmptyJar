@@ -169,6 +169,15 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.setUiTheme(mode) }
     }
 
+    /** Drive setup guide checklist tick. Device-local: no Drive sync. */
+    fun setDriveGuideStep(stepId: String, done: Boolean) {
+        viewModelScope.launch { settingsStore.setDriveGuideStep(stepId, done) }
+    }
+
+    fun resetDriveGuideSteps() {
+        viewModelScope.launch { settingsStore.resetDriveGuideSteps() }
+    }
+
     fun markJarHintsSeen() {
         viewModelScope.launch { settingsStore.setHasSeenJarHints(true) }
     }

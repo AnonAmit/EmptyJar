@@ -58,8 +58,23 @@ On break day, press and hold. The room dims, the glass cracks, and your year spi
 | To use | Setup |
 | --- | --- |
 | Offline only | Nothing. Moments, Wrapped and export all work on-device. |
-| Drive backup | Sign in from **Settings → Google Drive backup**. Backup uses the private `drive.appdata` folder, so EmptyJar cannot see your other files. Note: Drive sign-in needs a Google Cloud OAuth Android client configured for the app's package and signing certificate — if sign-in says it is not configured yet, the app keeps working offline and export still covers you. |
+| Drive backup | One-time setup below, then sign in from **Settings → Google Drive backup**. Backup uses the private `drive.appdata` folder, so EmptyJar cannot see your other files. |
 | Export | **Settings → Export as text / JSON** anytime. Your slips, your data. |
+
+#### Setting up Drive backup (one time, about 5 minutes)
+
+Google only lets an app sign in after its owner registers it once in Google Cloud. **The app walks you through this:** open **Settings → Drive sync setup guide** and tick each step as you finish it. In short:
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and sign in with the Google account you want your backup in.
+2. Create a project (name it **EmptyJar**) and select it.
+3. Enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) for the project.
+4. **APIs & Services → OAuth consent screen**: choose **External**, app name **EmptyJar**, your email as support and developer contact, then Save and continue through the rest.
+5. On the same page, add your own Gmail under **Test users** — without this, Google blocks your sign-in.
+6. **APIs & Services → Credentials → Create credentials → OAuth client ID → Android**.
+7. Paste the **package name** and **SHA-1 fingerprint** — the setup guide in the app shows both for your exact build, with copy buttons, so there is nothing to type or look up. Name it **EmptyJar Android** and create it.
+8. Wait 5–10 minutes for Google to activate the key, then tap **Connect Drive** in the guide (or **Sign in with Google** in Settings) with the same account.
+
+If sign-in says **Error 10**, the package name or SHA-1 in Google Cloud does not match the app — copy both values from the in-app guide again. If it says **access blocked**, your email is missing from Test users (step 5). Until setup is done the app keeps working fully offline, and export still covers you.
 
 ## Privacy
 
