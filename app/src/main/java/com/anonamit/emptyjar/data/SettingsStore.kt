@@ -66,7 +66,32 @@ data class JarSettings(
      * Ticked steps in the Drive sync setup guide (v4.0.3,
      * device-local): step ids the user has marked done.
      */
-    val driveGuideSteps: Set<String> = emptySet()
+    val driveGuideSteps: Set<String> = emptySet(),
+    /**
+     * Theme mode (v4.0.4, device-local): AUTO or MANUAL. The key is
+     * new in v4.0.4, so every install — new or upgrading, whatever
+     * manual theme it had — starts in AUTO and the room changes by
+     * itself with time and weather. Picking a manual theme stores
+     * MANUAL; picking Auto stores AUTO again.
+     */
+    val themeMode: String = "AUTO",
+    /**
+     * Manual weather mood name (v4.0.4, device-local), or "" for
+     * automatic weather (live location weather when enabled, else a
+     * seasonal default). SUNNY/CLOUDY/RAINY/STORM/SNOW/FOG.
+     */
+    val weatherMood: String = "",
+    /** Live location weather opt-in (v4.0.4, device-local). */
+    val locationWeatherEnabled: Boolean = false,
+    /**
+     * Last live-weather mood name + fetch time (v4.0.4). Only the
+     * mood and time are kept — never the location itself — and
+     * neither is carried in Drive backup.
+     */
+    val weatherCachedMood: String = "",
+    val weatherUpdatedAt: Long = 0,
+    /** Weather ambience sound layer (v4.0.4), under master sound. */
+    val weatherSoundEnabled: Boolean = true
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -93,6 +118,12 @@ class SettingsStore(private val context: Context) {
         val UI_THEME = stringPreferencesKey("ui_theme")
         val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
         val DRIVE_GUIDE_STEPS = stringSetPreferencesKey("drive_guide_steps")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val WEATHER_MOOD = stringPreferencesKey("weather_mood")
+        val LOCATION_WEATHER = booleanPreferencesKey("location_weather_enabled")
+        val WEATHER_CACHED_MOOD = stringPreferencesKey("weather_cached_mood")
+        val WEATHER_UPDATED_AT = longPreferencesKey("weather_updated_at")
+        val WEATHER_SOUND = booleanPreferencesKey("weather_sound_enabled")
 
         // Drive sync metadata (not part of JarSettings itself).
         val DEVICE_ID = stringPreferencesKey("sync_device_id")
@@ -119,7 +150,13 @@ class SettingsStore(private val context: Context) {
             roomMode = prefs[Keys.ROOM_MODE] ?: "TEA",
             uiTheme = prefs[Keys.UI_THEME] ?: "TEA_CREAM",
             musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true,
-            driveGuideSteps = prefs[Keys.DRIVE_GUIDE_STEPS] ?: emptySet()
+            driveGuideSteps = prefs[Keys.DRIVE_GUIDE_STEPS] ?: emptySet(),
+            themeMode = prefs[Keys.THEME_MODE] ?: "AUTO",
+            weatherMood = prefs[Keys.WEATHER_MOOD] ?: "",
+            locationWeatherEnabled = prefs[Keys.LOCATION_WEATHER] ?: false,
+            weatherCachedMood = prefs[Keys.WEATHER_CACHED_MOOD] ?: "",
+            weatherUpdatedAt = prefs[Keys.WEATHER_UPDATED_AT] ?: 0,
+            weatherSoundEnabled = prefs[Keys.WEATHER_SOUND] ?: true
         )
     }
 
@@ -221,6 +258,38 @@ class SettingsStore(private val context: Context) {
     /** Clears all Drive setup guide ticks. Device-local: no sync bump. */
     suspend fun resetDriveGuideSteps() =
         context.dataStore.edit { it[Keys.DRIVE_GUIDE_STEPS] = emptySet() }
+
+    /** [mode] is AUTO or MANUAL. Device-local: no sync bump. */
+    suspend fun setThemeMode(mode: String) =
+        context.dataStore.edit {
+            it[Keys.THEME_MODE] =
+                if (mode.trim().uppercase() == "MANUAL") "MANUAL" else "AUTO"
+        }
+
+    /**
+     * Manual weather mood name, or "" to hand weather back to
+     * automatic. Device-local: no sync bump.
+     */
+    suspend fun setWeatherMood(mode: String) =
+        context.dataStore.edit {
+            it[Keys.WEATHER_MOOD] =
+                mode.trim().uppercase().takeIf { m ->
+                    m in setOf("SUNNY", "CLOUDY", "RAINY", "STORM", "SNOW", "FOG")
+                } ?: ""
+        }
+
+    suspend fun setLocationWeatherEnabled(value: Boolean) =
+        context.dataStore.edit { it[Keys.LOCATION_WEATHER] = value }
+
+    /** Caches a live-weather result: mood + time only, no location. */
+    suspend fun cacheWeather(mood: String, at: Long) =
+        context.dataStore.edit {
+            it[Keys.WEATHER_CACHED_MOOD] = mood
+            it[Keys.WEATHER_UPDATED_AT] = at
+        }
+
+    suspend fun setWeatherSoundEnabled(value: Boolean) =
+        context.dataStore.edit { it[Keys.WEATHER_SOUND] = value }
 
     /** Device-local: no sync bump. */
     suspend fun setHasSeenJarHints(value: Boolean) =

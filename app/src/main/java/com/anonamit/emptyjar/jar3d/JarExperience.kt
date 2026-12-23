@@ -28,6 +28,10 @@ import com.anonamit.emptyjar.domain.MomentKind
 import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.domain.paperIndex
 import com.anonamit.emptyjar.ui.moment.JarRoom
+import com.anonamit.emptyjar.ui.moment.LocalUiPalette
+import com.anonamit.emptyjar.ui.moment.WeatherMood
+import com.anonamit.emptyjar.ui.moment.drawWeatherBack
+import com.anonamit.emptyjar.ui.moment.drawWeatherFront
 import com.anonamit.emptyjar.ui.moment.JarViewPreset
 import com.anonamit.emptyjar.ui.moment.drawMomentJar
 import com.anonamit.emptyjar.ui.moment.drawRoom
@@ -73,7 +77,8 @@ fun JarExperience(
     viewPreset: JarViewPreset = JarViewPreset.FRONT,
     highlightKind: MomentKind? = null,
     replayNoteId: Long? = null,
-    showRoomBackdrop: Boolean = true
+    showRoomBackdrop: Boolean = true,
+    weather: WeatherMood? = null
 ) {
     val scope = rememberCoroutineScope()
     val currentNotes by rememberUpdatedState(notes)
@@ -217,6 +222,7 @@ fun JarExperience(
 
     val parallax = (orbitX + gravityState.x.coerceIn(-1f, 1f) * 0.18f)
         .coerceIn(-1.2f, 1.2f)
+    val paletteDark = LocalUiPalette.current.dark
 
     Canvas(
         modifier = modifier
@@ -267,6 +273,13 @@ fun JarExperience(
         if (showRoomBackdrop) {
             drawRoom(room, if (reducedMotion) 1200L else timeMs, parallax)
         }
+        // Weather in the room: veil/clouds/rays behind the jar,
+        // sparse rain/snow/fog in front of it. The frame ticker
+        // only runs while composed/foregrounded, and reduced
+        // motion freezes particles (no lightning glow at all).
+        if (weather != null) {
+            drawWeatherBack(weather, timeMs, reducedMotion, paletteDark)
+        }
         drawMomentJar(
             notes = notes,
             preset = viewPreset,
@@ -284,5 +297,8 @@ fun JarExperience(
             breakProgress = breakProgress.value,
             reducedMotion = reducedMotion
         )
+        if (weather != null) {
+            drawWeatherFront(weather, timeMs, reducedMotion)
+        }
     }
 }

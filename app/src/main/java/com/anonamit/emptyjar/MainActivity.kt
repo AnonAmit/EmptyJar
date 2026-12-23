@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,7 +57,12 @@ import com.anonamit.emptyjar.ui.screens.NoteDetailScreen
 import com.anonamit.emptyjar.ui.screens.NotesScreen
 import com.anonamit.emptyjar.ui.screens.SettingsScreen
 import com.anonamit.emptyjar.ui.screens.WrappedScreen
+import com.anonamit.emptyjar.ui.moment.Ambience
+import com.anonamit.emptyjar.ui.moment.DayPeriod
 import com.anonamit.emptyjar.ui.moment.JarThemeMode
+import com.anonamit.emptyjar.ui.moment.LocalAmbience
+import com.anonamit.emptyjar.ui.moment.WeatherMood
+import com.anonamit.emptyjar.ui.moment.tintedBy
 import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.ui.theme.EmptyJarTheme
 import kotlinx.coroutines.delay
@@ -73,6 +79,49 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val jarTheme = JarThemeMode.fromName(settings?.uiTheme)
 
+            // Living ambience (v4.0.4): Auto is the default for
+            // everyone — the room changes by itself with the time
+            // of day and the weather. The clock ticks every minute
+            // while foregrounded and re-checks on every resume, so
+            // dawn/dusk/night arrive on their own; palette changes
+            // crossfade in EmptyJarTheme. A manual theme overrides
+            // Auto until Auto is picked again in Settings.
+            var now by remember {
+                mutableStateOf(java.time.LocalDateTime.now())
+            }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(60_000)
+                    now = java.time.LocalDateTime.now()
+                }
+            }
+            val period = DayPeriod.forTime(now.toLocalTime())
+            val autoTheme = settings?.themeMode != "MANUAL"
+            val liveWeather = if (settings?.locationWeatherEnabled == true) {
+                WeatherMood.fromName(settings?.weatherCachedMood)
+            } else {
+                null
+            }
+            val manualWeather = WeatherMood.fromName(settings?.weatherMood)
+            val weather = liveWeather ?: manualWeather
+                ?: if (autoTheme) {
+                    WeatherMood.automaticDefault(now.toLocalDate(), period)
+                } else {
+                    null
+                }
+            val weatherSource = when {
+                liveWeather != null -> "live"
+                manualWeather != null -> "manual"
+                else -> "automatic"
+            }
+            val ambience = Ambience(autoTheme, period, weather, weatherSource)
+            val palette = if (autoTheme) {
+                val base = period.palette
+                if (weather != null) base.tintedBy(weather) else base
+            } else {
+                jarTheme.palette
+            }
+
             // Background music: starts on app open when the master
             // sound toggle and the music toggle are on (both default
             // on), pauses when backgrounded, resumes on return. The
@@ -86,6 +135,13 @@ class MainActivity : ComponentActivity() {
                     when (event) {
                         Lifecycle.Event.ON_START -> music.foreground = true
                         Lifecycle.Event.ON_STOP -> music.foreground = false
+                        Lifecycle.Event.ON_RESUME -> {
+                            // Automatic on every return: fresh clock,
+                            // and live weather if enabled + stale
+                            // (throttled inside the ViewModel).
+                            now = java.time.LocalDateTime.now()
+                            viewModel.refreshWeather()
+                        }
                         else -> Unit
                     }
                 }
@@ -98,12 +154,26 @@ class MainActivity : ComponentActivity() {
                     music.release()
                 }
             }
-            LaunchedEffect(settings?.soundEnabled, settings?.musicEnabled) {
-                music.enabled = (settings?.soundEnabled ?: true) &&
-                    (settings?.musicEnabled ?: true)
+            LaunchedEffect(
+                settings?.soundEnabled,
+                settings?.musicEnabled,
+                settings?.weatherSoundEnabled,
+                weather
+            ) {
+                // Home speaker = master: music + weather + effects.
+                music.enabled = settings?.soundEnabled ?: true
+                music.musicEnabled = settings?.musicEnabled ?: true
+                music.weatherSoundEnabled =
+                    settings?.weatherSoundEnabled ?: true
+                music.weather = weather
             }
 
-            EmptyJarTheme(jarTheme = jarTheme) {
+            EmptyJarTheme(
+                jarTheme = jarTheme,
+                palette = palette,
+                reducedMotion = settings?.reducedMotion ?: false
+            ) {
+              CompositionLocalProvider(LocalAmbience provides ambience) {
                 EmptyJarNav(viewModel)
                 // If the previous launch crashed, offer the saved report
                 // (view / copy / share) once, right on the phone.
@@ -117,6 +187,7 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { crashReport = null }
                     )
                 }
+              }
             }
         }
     }

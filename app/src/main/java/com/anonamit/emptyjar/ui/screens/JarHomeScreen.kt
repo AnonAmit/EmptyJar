@@ -29,7 +29,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +67,8 @@ import com.anonamit.emptyjar.jar3d.JarQuality
 import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.moment.JarRoom
+import com.anonamit.emptyjar.ui.moment.LocalAmbience
+import com.anonamit.emptyjar.ui.moment.WeatherMood
 import com.anonamit.emptyjar.ui.moment.JarViewPreset
 import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.PillButton
@@ -109,6 +119,7 @@ fun JarHomeScreen(
 
     val reducedMotion = settings?.reducedMotion ?: false
     val room = JarRoom.fromName(settings?.roomMode)
+    val ambience = LocalAmbience.current
     var viewPreset by remember { mutableStateOf(JarViewPreset.FRONT) }
     var highlight by remember { mutableStateOf<MomentKind?>(null) }
     var unfoldIndex by remember { mutableStateOf<Int?>(null) }
@@ -210,6 +221,7 @@ fun JarHomeScreen(
             onBreakFinished = {},
             sealed = sealed,
             room = room,
+            weather = ambience.weather,
             viewPreset = viewPreset,
             highlightKind = if (sealed) null else highlight,
             replayNoteId = if (replaying) {
@@ -248,7 +260,13 @@ fun JarHomeScreen(
                             color = LocalUiPalette.current.ink
                         )
                         Text(
-                            "${room.roomName} · ${viewModel.currentYear}",
+                            // Room + living ambience, e.g.
+                            // "THE TEA ROOM · GOLDEN HOUR · RAINY".
+                            if (ambience.autoTheme) {
+                                "${room.roomName} · ${ambience.label.uppercase()}"
+                            } else {
+                                "${room.roomName} · ${viewModel.currentYear}"
+                            },
                             style = TinyCaps,
                             color = LocalUiPalette.current.muted
                         )
@@ -384,6 +402,18 @@ fun JarHomeScreen(
                     options = JarViewPreset.entries.map { it.label },
                     selectedIndex = viewPreset.ordinal,
                     onSelect = { viewPreset = JarViewPreset.entries[it] }
+                )
+            }
+
+            // Weather quick chip: shows the living weather; tap to
+            // pick a mood by hand or hand it back to automatic.
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                WeatherChip(
+                    ambienceWeather = ambience.weather,
+                    manualWeather = WeatherMood.fromName(settings?.weatherMood),
+                    liveWeather = settings?.locationWeatherEnabled == true,
+                    onPick = { mood -> viewModel.setWeatherMood(mood?.name ?: "") }
                 )
             }
 
@@ -646,5 +676,101 @@ private fun QuietPill(text: String, onClick: () -> Unit) {
             style = SerifHeading.copy(fontSize = 13.sp),
             color = LocalUiPalette.current.onPrimary
         )
+    }
+}
+
+/** Icon for a weather mood, shared by the home chip. */
+private fun weatherIcon(mood: WeatherMood?) = when (mood) {
+    WeatherMood.SUNNY -> Icons.Filled.WbSunny
+    WeatherMood.CLOUDY -> Icons.Filled.Cloud
+    WeatherMood.RAINY -> Icons.Filled.WaterDrop
+    WeatherMood.STORM -> Icons.Filled.Bolt
+    WeatherMood.SNOW -> Icons.Filled.AcUnit
+    WeatherMood.FOG -> Icons.Filled.CloudQueue
+    null -> Icons.Filled.CloudQueue
+}
+
+/**
+ * Home weather chip (v4.0.4): the room's current weather at a
+ * glance. Tapping opens a small picker — Automatic (live location
+ * weather when on, else the seasonal default) or any mood by hand.
+ */
+@Composable
+private fun WeatherChip(
+    ambienceWeather: WeatherMood?,
+    manualWeather: WeatherMood?,
+    liveWeather: Boolean,
+    onPick: (WeatherMood?) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .shadow(6.dp, RoundedCornerShape(999.dp))
+                .clip(RoundedCornerShape(999.dp))
+                .background(LocalUiPalette.current.surface.copy(alpha = 0.93f))
+                .border(
+                    1.dp, LocalUiPalette.current.hairline.copy(alpha = 0.8f),
+                    RoundedCornerShape(999.dp)
+                )
+                .clickable(role = Role.Button) { open = true }
+                .padding(horizontal = 13.dp, vertical = 8.dp)
+        ) {
+            Icon(
+                weatherIcon(ambienceWeather),
+                contentDescription = null,
+                tint = LocalUiPalette.current.secondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                when {
+                    ambienceWeather == null -> "Weather: automatic"
+                    manualWeather != null -> ambienceWeather.label
+                    liveWeather -> "${ambienceWeather.label} · live"
+                    else -> "${ambienceWeather.label} · auto"
+                },
+                style = SerifHeading.copy(fontSize = 13.sp),
+                color = LocalUiPalette.current.ink
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (manualWeather == null) {
+                            "Automatic weather ✓"
+                        } else {
+                            "Automatic weather"
+                        }
+                    )
+                },
+                onClick = {
+                    open = false
+                    onPick(null)
+                }
+            )
+            WeatherMood.entries.forEach { mood ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (mood == manualWeather) {
+                                "${mood.label} ✓"
+                            } else {
+                                mood.label
+                            }
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(weatherIcon(mood), contentDescription = null)
+                    },
+                    onClick = {
+                        open = false
+                        onPick(mood)
+                    }
+                )
+            }
+        }
     }
 }

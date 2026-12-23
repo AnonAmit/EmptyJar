@@ -20,7 +20,8 @@ Tap **Write a moment**, pick **Good** or **Tough**, choose one of **eight paper 
 *The composer and theme panels are mockups drawn in the app's palette. The hero image above is a real screenshot.*
 
 - **Eight paper colours** — butter, peach, sage, mint, sky, rose, lavender and cream. Sealed slips keep their colour; only the words stay hidden.
-- **Five UI themes** — Tea Cream, Night Library, Rainy Slate, Sakura Blush and Matcha recolour the whole app. Pick yours in **Settings → Theme**.
+- **Auto theme (default)** — the room changes by itself with the time of day: dawn peach, bright morning, warm afternoon, amber golden hour, lavender-plum dusk, deep-chocolate night. Five manual themes (Tea Cream, Night Library, Rainy Slate, Sakura Blush, Matcha) are one tap away in **Settings → Theme** whenever you want to hold one still.
+- **Weather in the room** — Sunny, Cloudy, Rainy, Storm, Snow and Fog paint the room (drifting clouds, rain on the glass, a far-off thunder glow, settling snow, mist bands, sun rays and dust motes), tint the Auto theme, and add a soft weather sound under the music. Weather is automatic by season and time of day, pickable by hand from the chip on home, or live from your approximate location if you turn on **Settings → Weather → Use my location weather** (Open-Meteo; your location is never stored or synced).
 - **Day Ledger** — every slip by day, with search and Good/Tough filters. Tap a slip in the jar to unfold it, or replay the whole day.
 - **Seal mode** — hide your words until break day, like the real jar. Counts and colours stay visible, text stays folded.
 - **Gentle reminder** — one quiet nudge a day: *"Fold your day."*
@@ -51,7 +52,7 @@ On break day, press and hold. The room dims, the glass cracks, and your year spi
 
 1. Open the [latest release](https://github.com/AnonAmit/EmptyJar/releases/latest) on Android and download the APK. If you already have EmptyJar, keep it installed and choose **Update** — your jar and moments stay.
 2. Open EmptyJar and tap **Write a moment**. No account or setup needed; everything works offline.
-3. Optional: in **Settings**, turn on the daily reminder, seal your slips until break day, or pick your room and theme.
+3. Optional: in **Settings**, turn on the daily reminder, seal your slips until break day, or pick your room and theme. Auto theme and weather work out of the box — nothing to set up.
 
 ### Google Drive backup
 
@@ -78,7 +79,7 @@ If sign-in says **Error 10**, the package name or SHA-1 in Google Cloud does not
 
 ## Privacy
 
-EmptyJar starts offline and stays that way unless you turn on Drive backup. There are no ads, no analytics SDKs and no tracking. Moments are stored on your device; Drive backup goes to your own Google Drive's private app folder. Sealed slips are never shown in Wrapped, the share card or notifications before break day.
+EmptyJar starts offline and stays that way unless you turn on Drive backup or live location weather. Live weather sends your approximate location to Open-Meteo only to fetch the current weather; it is never stored, logged or synced, and turning it off stops it completely. There are no ads, no analytics SDKs and no tracking. Moments are stored on your device; Drive backup goes to your own Google Drive's private app folder. Sealed slips are never shown in Wrapped, the share card or notifications before break day.
 
 [Report a bug](https://github.com/AnonAmit/EmptyJar/issues/new/choose)
 

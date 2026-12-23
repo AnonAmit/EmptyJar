@@ -33,6 +33,9 @@ import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
@@ -83,7 +86,11 @@ import com.anonamit.emptyjar.ui.components.JarRendererInfo
 import com.anonamit.emptyjar.ui.components.copyToClipboard
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.GlassSegmentedControl
+import com.anonamit.emptyjar.data.WeatherFetcher
+import com.anonamit.emptyjar.ui.moment.DayPeriod
 import com.anonamit.emptyjar.ui.moment.JarThemeMode
+import com.anonamit.emptyjar.ui.moment.LocalAmbience
+import com.anonamit.emptyjar.ui.moment.WeatherMood
 import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.SerifHeading
 import com.anonamit.emptyjar.ui.theme.EJRadius
@@ -140,6 +147,21 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { /* result handled silently; reminder still schedules */ }
 
+    // Coarse location, requested only when live weather is turned on.
+    var locationDenied by remember { mutableStateOf(false) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            locationDenied = false
+            viewModel.setLocationWeatherEnabled(true)
+        } else {
+            // Stay manual/automatic gracefully — never block.
+            locationDenied = true
+            viewModel.setLocationWeatherEnabled(false)
+        }
+    }
+
     val signInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result -> viewModel.onSignInResult(result.data) }
@@ -191,14 +213,35 @@ fun SettingsScreen(
             // --- Theme ---
             EJGroupedList(
                 title = "Theme",
-                footer = "Recolours the whole app. The room backdrop on " +
-                    "home (Tea, Library, Rainy) stays your separate choice."
+                footer = "Auto changes by itself with the time of day " +
+                    "and the weather. Pick a theme below to hold it " +
+                    "still; tap Auto to let it live again. The room " +
+                    "backdrop on home stays your separate choice."
             ) {
+                val ambience = LocalAmbience.current
                 val selectedTheme = JarThemeMode.fromName(s.uiTheme)
+                EJListRow(
+                    title = "Auto",
+                    icon = Icons.Filled.AutoAwesome,
+                    subtitle = if (ambience.autoTheme) {
+                        "Auto · ${ambience.label} now — changes by itself"
+                    } else {
+                        "Dawn to night, tinted by the weather — " +
+                            "changes by itself"
+                    },
+                    value = if (ambience.autoTheme) "On" else null,
+                    chevron = !ambience.autoTheme,
+                    onClick = { viewModel.setThemeMode("AUTO") }
+                )
+                EJRowSeparator()
                 EJListRow(
                     title = "Theme",
                     icon = Icons.Filled.Contrast,
-                    subtitle = "${selectedTheme.label} — ${selectedTheme.description}"
+                    subtitle = if (ambience.autoTheme) {
+                        "Or hold one still: ${selectedTheme.label}"
+                    } else {
+                        "${selectedTheme.label} — ${selectedTheme.description}"
+                    }
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -213,11 +256,115 @@ fun SettingsScreen(
                     JarThemeMode.entries.forEach { theme ->
                         ThemeSwatch(
                             theme = theme,
-                            selected = theme == selectedTheme,
-                            onClick = { viewModel.setUiTheme(theme.name) }
+                            selected = !ambience.autoTheme &&
+                                theme == selectedTheme,
+                            onClick = {
+                                viewModel.setUiTheme(theme.name)
+                                viewModel.setThemeMode("MANUAL")
+                            }
                         )
                     }
                 }
+            }
+            EJSectionGap()
+
+            // --- Weather ---
+            EJGroupedList(
+                title = "Weather",
+                footer = "Weather paints the room — clouds, rain, " +
+                    "storm, snow, fog, sun — and tints Auto theme. " +
+                    "Live weather uses your approximate location " +
+                    "only to ask Open-Meteo for the current weather; " +
+                    "your location is never stored or synced."
+            ) {
+                val ambience = LocalAmbience.current
+                val manualWeather = WeatherMood.fromName(s.weatherMood)
+                EJListRow(
+                    title = "Weather now",
+                    icon = Icons.Filled.Cloud,
+                    subtitle = when {
+                        ambience.weather == null ->
+                            "Automatic — pick a mood or turn on live weather"
+                        ambience.weatherSource == "live" -> {
+                            val updated = if (s.weatherUpdatedAt > 0) {
+                                " · updated " + java.time.Instant
+                                    .ofEpochMilli(s.weatherUpdatedAt)
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(
+                                        DateTimeFormatter.ofPattern(
+                                            "h:mm a", Locale.ENGLISH
+                                        )
+                                    )
+                            } else {
+                                ""
+                            }
+                            "${ambience.weather.label}$updated · live"
+                        }
+                        ambience.weatherSource == "manual" ->
+                            "${ambience.weather.label} · picked by you"
+                        else ->
+                            "${ambience.weather.label} · automatic " +
+                                "(${DayPeriod.forTime(java.time.LocalTime.now()).label.lowercase()} mood)"
+                    }
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(
+                            start = EJSpace.md,
+                            end = EJSpace.md,
+                            bottom = EJSpace.md
+                        )
+                ) {
+                    WeatherChoiceChip(
+                        label = "Automatic",
+                        selected = manualWeather == null,
+                        onClick = { viewModel.setWeatherMood("") }
+                    )
+                    WeatherMood.entries.forEach { mood ->
+                        WeatherChoiceChip(
+                            label = mood.label,
+                            selected = mood == manualWeather,
+                            onClick = { viewModel.setWeatherMood(mood.name) }
+                        )
+                    }
+                }
+                EJRowSeparator()
+                EJSwitchRow(
+                    title = "Use my location weather",
+                    icon = Icons.Filled.LocationOn,
+                    subtitle = when {
+                        locationDenied ->
+                            "Location off — weather stays automatic. " +
+                                "Turn it on anytime."
+                        s.locationWeatherEnabled ->
+                            "Live weather, refreshed when you return"
+                        else ->
+                            "Real weather where you are (approximate)"
+                    },
+                    checked = s.locationWeatherEnabled,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            viewModel.setLocationWeatherEnabled(false)
+                        } else if (WeatherFetcher.hasLocationPermission(context)) {
+                            locationDenied = false
+                            viewModel.setLocationWeatherEnabled(true)
+                        } else {
+                            locationPermissionLauncher.launch(
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        }
+                    }
+                )
+                EJRowSeparator()
+                EJSwitchRow(
+                    title = "Weather sounds",
+                    icon = Icons.Filled.Cloud,
+                    subtitle = "Rain, wind and birds under the music",
+                    checked = s.weatherSoundEnabled,
+                    onCheckedChange = { viewModel.setWeatherSoundEnabled(it) }
+                )
             }
             EJSectionGap()
 
@@ -768,6 +915,36 @@ private fun ThemeSwatch(
             ),
             color = LocalUiPalette.current.ink,
             textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** One weather choice pill in Settings → Weather. */
+@Composable
+private fun WeatherChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalUiPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                if (selected) palette.primary else palette.background
+            )
+            .border(
+                1.dp,
+                if (selected) palette.primary else palette.hairline,
+                RoundedCornerShape(999.dp)
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp)
+    ) {
+        Text(
+            label,
+            style = SerifHeading.copy(fontSize = 13.sp),
+            color = if (selected) palette.onPrimary else palette.secondary
         )
     }
 }

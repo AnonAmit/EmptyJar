@@ -8,7 +8,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
@@ -27,13 +30,14 @@ import com.anonamit.emptyjar.ui.moment.UiPalette
  * for all UI type. The editorial serif lives in [MemoryTextStyle] and
  * is used only for the words of a memory.
  *
- * The UI theme is user-selectable in Settings (Tea Cream default,
- * Night Library, Rainy Slate, Sakura Blush, Matcha) and persisted
- * device-locally as `uiTheme`; MainActivity resolves it to
- * [jarTheme] here. The Material scheme and [LocalUiPalette] both
- * derive from that palette, and status/navigation bar icon contrast
- * follows it. (The older System/Light/Dark appearanceMode value is
- * kept in storage for compatibility but no longer drives chrome.)
+ * v4.0.4: Auto is the default theme mode — MainActivity resolves
+ * the living palette (time of day tinted by weather) and passes it
+ * as [palette]; manual themes (Tea Cream, Night Library, Rainy
+ * Slate, Sakura Blush, Matcha) override it from Settings. Palette
+ * changes crossfade smoothly (instant with reduced motion). The
+ * Material scheme and [LocalUiPalette] both derive from the
+ * animated palette, and status/navigation bar icon contrast
+ * follows it.
  */
 
 private val LightColors = lightColorScheme(
@@ -303,9 +307,11 @@ private fun schemeFor(palette: UiPalette) =
 @Composable
 fun EmptyJarTheme(
     jarTheme: JarThemeMode = JarThemeMode.TEA_CREAM,
+    palette: UiPalette = jarTheme.palette,
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val palette = jarTheme.palette
+    val palette = animatedPalette(palette, reducedMotion)
     // Keep system-bar icons readable against the chosen theme.
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -324,4 +330,51 @@ fun EmptyJarTheme(
             content = content
         )
     }
+}
+
+/**
+ * Crossfades every palette colour toward [target] so dawn, dusk and
+ * weather shifts melt into each other instead of snapping. Reduced
+ * motion switches instantly. The dark flag follows the target.
+ */
+@Composable
+private fun animatedPalette(target: UiPalette, reducedMotion: Boolean): UiPalette {
+    val spec = tween<Color>(durationMillis = if (reducedMotion) 0 else 1400)
+    val background by animateColorAsState(target.background, spec, label = "bg")
+    val backgroundTop by animateColorAsState(target.backgroundTop, spec, label = "bgTop")
+    val backgroundBottom by animateColorAsState(
+        target.backgroundBottom, spec, label = "bgBottom"
+    )
+    val parchment by animateColorAsState(target.parchment, spec, label = "parchment")
+    val surface by animateColorAsState(target.surface, spec, label = "surface")
+    val ink by animateColorAsState(target.ink, spec, label = "ink")
+    val secondary by animateColorAsState(target.secondary, spec, label = "secondary")
+    val muted by animateColorAsState(target.muted, spec, label = "muted")
+    val hairline by animateColorAsState(target.hairline, spec, label = "hairline")
+    val primary by animateColorAsState(target.primary, spec, label = "primary")
+    val onPrimary by animateColorAsState(target.onPrimary, spec, label = "onPrimary")
+    val butter by animateColorAsState(target.butter, spec, label = "butter")
+    val lavender by animateColorAsState(target.lavender, spec, label = "lavender")
+    val butterSoft by animateColorAsState(target.butterSoft, spec, label = "butterSoft")
+    val lavenderSoft by animateColorAsState(
+        target.lavenderSoft, spec, label = "lavenderSoft"
+    )
+    return UiPalette(
+        dark = target.dark,
+        background = background,
+        backgroundTop = backgroundTop,
+        backgroundBottom = backgroundBottom,
+        parchment = parchment,
+        surface = surface,
+        ink = ink,
+        secondary = secondary,
+        muted = muted,
+        hairline = hairline,
+        primary = primary,
+        onPrimary = onPrimary,
+        butter = butter,
+        lavender = lavender,
+        butterSoft = butterSoft,
+        lavenderSoft = lavenderSoft
+    )
 }
