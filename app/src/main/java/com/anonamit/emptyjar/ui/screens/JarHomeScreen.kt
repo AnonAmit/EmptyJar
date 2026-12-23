@@ -3,8 +3,8 @@ package com.anonamit.emptyjar.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,44 +14,59 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anonamit.emptyjar.domain.MomentKind
+import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.feedback.rememberFeedbackEngine
 import com.anonamit.emptyjar.feedback.rememberMotionState
 import com.anonamit.emptyjar.jar3d.JarExperience
 import com.anonamit.emptyjar.jar3d.JarQuality
 import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
-import com.anonamit.emptyjar.ui.glass.AmbientBackground
-import com.anonamit.emptyjar.ui.glass.GlassButton
-import com.anonamit.emptyjar.ui.theme.EJIconSize
+import com.anonamit.emptyjar.ui.moment.JarRoom
+import com.anonamit.emptyjar.ui.moment.JarViewPreset
+import com.anonamit.emptyjar.ui.moment.MomentColors
+import com.anonamit.emptyjar.ui.moment.PillButton
+import com.anonamit.emptyjar.ui.moment.SerifDisplay
+import com.anonamit.emptyjar.ui.moment.SerifHeading
+import com.anonamit.emptyjar.ui.moment.TinyCaps
+import com.anonamit.emptyjar.ui.moment.UnfoldOverlay
+import com.anonamit.emptyjar.ui.moment.accent
 import com.anonamit.emptyjar.ui.theme.EJSpace
-import com.anonamit.emptyjar.ui.theme.dayCountLabel
-import com.anonamit.emptyjar.ui.theme.slipCountLabel
 import com.anonamit.emptyjar.ui.theme.streakLabel
 import com.anonamit.emptyjar.util.daysUntil
 import com.anonamit.emptyjar.util.formatShortDate
@@ -63,22 +78,16 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/**
- * Maps the persisted quality-mode string to the jar engine's quality.
- * Resolved by entry name so the UI compiles against any enum spelling
- * the engine ships; unknown values fall back to the first entry.
- */
+/** Maps the persisted quality-mode string (legacy) to the jar quality. */
 internal fun jarQualityFor(mode: String): JarQuality =
     JarQuality.entries.firstOrNull { it.name.equals(mode, ignoreCase = true) }
-        ?: JarQuality.entries.first()
+        ?: JarQuality.AUTO
 
 /**
- * Jar home (v3): the 3D jar is the hero on a neutral studio
- * background that blends with the scene. Around it, almost nothing —
- * a minimal header, one quiet stats line, a refined break-day
- * countdown, and one prioritised add-memory action. Everything else
- * lives in the floating dock. Gesture hints show once, then fade
- * away for good (persisted via SettingsStore.hasSeenJarHints).
+ * Jar home (v4): a painted room, the jar centre-stage, a frosted
+ * status card with the good/tough split, room + view selectors, and
+ * one dark pill — "Write a moment". Tapping a slip unfolds it over
+ * the scene; counters highlight that kind inside the jar.
  */
 @Composable
 fun JarHomeScreen(
@@ -98,9 +107,11 @@ fun JarHomeScreen(
     val pendingJarDrop by viewModel.pendingJarDrop.collectAsStateWithLifecycle()
 
     val reducedMotion = settings?.reducedMotion ?: false
-    val quality = jarQualityFor(settings?.qualityMode ?: "AUTO")
+    val room = JarRoom.fromName(settings?.roomMode)
+    var viewPreset by remember { mutableStateOf(JarViewPreset.FRONT) }
+    var highlight by remember { mutableStateOf<MomentKind?>(null) }
+    var unfoldIndex by remember { mutableStateOf<Int?>(null) }
 
-    // --- Jar engine wiring ---
     val motion = rememberMotionState()
     val feedback = rememberFeedbackEngine()
     val lidOpenSignal = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -108,12 +119,10 @@ fun JarHomeScreen(
     val breakSignal = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val scope = rememberCoroutineScope()
 
-    // The dock's centre action (owned by MainActivity) pops the lid too.
     LaunchedEffect(externalLidSignal) {
         externalLidSignal?.collect { lidOpenSignal.emit(Unit) }
     }
 
-    // A memory was just saved in the editor: drop its slip into the jar.
     LaunchedEffect(pendingJarDrop, yearNotes) {
         if (pendingJarDrop && yearNotes.isNotEmpty()) {
             yearNotes.maxByOrNull { it.createdAt }?.let { newest ->
@@ -123,20 +132,42 @@ fun JarHomeScreen(
         }
     }
 
-    val gravity by motion.gravity.collectAsStateWithLifecycle()
-    val azimuth = gravity.x.coerceIn(-1f, 1f) * 0.6f
-
     val today = LocalDate.now()
-    val notedToday = yearNotes.any {
-        Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() == today
-    }
+    fun dayOf(millis: Long): LocalDate =
+        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+    val notedToday = yearNotes.any { dayOf(it.createdAt) == today }
     val breakDate = settings?.breakDate
     val daysLeft = breakDate?.let { daysUntil(it) } ?: 0L
     val jarOpened = settings?.openedYear == viewModel.currentYear
     val breakDue = !jarOpened && breakDate != null && daysLeft <= 0L
+    val sealed = settings?.sealNotes == true && !jarOpened
 
-    // Gesture hints: shown on first visits, fade after a few seconds,
-    // and never come back once seen.
+    val goodCount = yearNotes.count { it.momentKind == MomentKind.GOOD }
+    val toughCount = yearNotes.size - goodCount
+
+    // Replay: cycle the most recent day's slips, highlighting each.
+    val replayDay = remember(yearNotes) {
+        yearNotes.maxByOrNull { it.createdAt }?.let { dayOf(it.createdAt) }
+    }
+    val replayNotes = remember(yearNotes, replayDay) {
+        yearNotes.filter { dayOf(it.createdAt) == replayDay }
+            .sortedBy { it.createdAt }
+    }
+    var replaying by remember { mutableStateOf(false) }
+    var replayIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(replaying, replayNotes) {
+        if (!replaying || replayNotes.isEmpty()) return@LaunchedEffect
+        replayIndex = 0
+        while (replaying) {
+            delay(if (reducedMotion) 900 else 1600)
+            if (replayIndex >= replayNotes.lastIndex) {
+                replaying = false
+            } else {
+                replayIndex++
+            }
+        }
+    }
+
     var hintsVisible by remember { mutableStateOf(false) }
     LaunchedEffect(settings?.hasSeenJarHints) {
         if (settings != null && settings?.hasSeenJarHints == false) {
@@ -147,217 +178,462 @@ fun JarHomeScreen(
         }
     }
 
-    fun addSlipWithLid() {
+    fun writeMoment() {
         if (hintsVisible) {
             hintsVisible = false
             viewModel.markJarHintsSeen()
         }
         scope.launch {
             lidOpenSignal.emit(Unit)
-            if (!reducedMotion) delay(180)
+            if (!reducedMotion) delay(200)
             onAddNote()
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AmbientBackground(
+        JarExperience(
+            notes = yearNotes,
             modifier = Modifier.fillMaxSize(),
-            azimuth = azimuth,
-            reducedMotion = reducedMotion
+            gravity = motion.gravity,
+            shakeEvents = motion.shakeEvents,
+            quality = jarQualityFor(settings?.qualityMode ?: "AUTO"),
+            reducedMotion = reducedMotion,
+            feedback = feedback,
+            onSlipSelected = { noteId ->
+                val idx = yearNotes.indexOfFirst { it.id == noteId }
+                if (idx >= 0 && !sealed) unfoldIndex = idx
+            },
+            lidOpenSignal = lidOpenSignal,
+            newSlipSignal = newSlipSignal,
+            breakSignal = breakSignal,
+            onBreakFinished = {},
+            sealed = sealed,
+            room = room,
+            viewPreset = viewPreset,
+            highlightKind = if (sealed) null else highlight,
+            replayNoteId = if (replaying) {
+                replayNotes.getOrNull(replayIndex)?.id
+            } else null
         )
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = EJSpace.screen)
-                .padding(bottom = EJSpace.navClearance),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = EJSpace.navClearance - 28.dp)
         ) {
-            Spacer(Modifier.height(EJSpace.xs))
+            Spacer(Modifier.height(8.dp))
 
-            // Minimal header: wordmark + year. Settings lives in the dock.
+            // --- Status card ---
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(10.dp, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MomentColors.FrostedCream.copy(alpha = 0.88f))
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "EmptyJar",
+                            style = SerifDisplay.copy(fontSize = 27.sp, lineHeight = 31.sp),
+                            color = MomentColors.Chocolate
+                        )
+                        Text(
+                            "${room.roomName} · ${viewModel.currentYear}",
+                            style = TinyCaps,
+                            color = MomentColors.SoftBrown
+                        )
+                    }
+                    // Sound mute toggle.
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(MomentColors.Cream)
+                            .clickable(role = Role.Button) {
+                                viewModel.setSoundEnabled(!(settings?.soundEnabled ?: true))
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (settings?.soundEnabled == false) {
+                                Icons.Filled.VolumeOff
+                            } else {
+                                Icons.Filled.VolumeUp
+                            },
+                            contentDescription = if (settings?.soundEnabled == false) {
+                                "Unmute sounds"
+                            } else {
+                                "Mute sounds"
+                            },
+                            tint = MomentColors.Cocoa,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                if (sealed) {
+                    Text(
+                        "${yearNotes.size} sealed " +
+                            if (yearNotes.size == 1) "moment" else "moments",
+                        style = SerifHeading.copy(fontSize = 16.sp),
+                        color = MomentColors.Cocoa
+                    )
+                } else {
+                    // Split good/tough bar.
+                    val total = (goodCount + toughCount).coerceAtLeast(1)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MomentColors.Hairline)
+                    ) {
+                        if (goodCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(goodCount.toFloat() / total)
+                                    .height(10.dp)
+                                    .background(MomentKind.GOOD.accent())
+                            )
+                        }
+                        if (toughCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(toughCount.toFloat() / total)
+                                    .height(10.dp)
+                                    .background(MomentKind.TOUGH.accent())
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CounterPill(
+                            kind = MomentKind.GOOD,
+                            count = goodCount,
+                            selected = highlight == MomentKind.GOOD,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                highlight = if (highlight == MomentKind.GOOD) {
+                                    null
+                                } else {
+                                    MomentKind.GOOD
+                                }
+                            }
+                        )
+                        CounterPill(
+                            kind = MomentKind.TOUGH,
+                            count = toughCount,
+                            selected = highlight == MomentKind.TOUGH,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                highlight = if (highlight == MomentKind.TOUGH) {
+                                    null
+                                } else {
+                                    MomentKind.TOUGH
+                                }
+                            }
+                        )
+                    }
+                }
+
+                val subline = buildString {
+                    if (stats.currentStreak > 0) append(streakLabel(stats.currentStreak))
+                    if (breakDate != null && !jarOpened && !breakDue) {
+                        if (isNotEmpty()) append("  ·  ")
+                        append("Break day ${formatShortDate(breakDate)} · in ${daysLeft}d")
+                    }
+                }
+                if (subline.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        subline,
+                        style = SerifHeading.copy(fontSize = 13.sp),
+                        color = MomentColors.SoftBrown
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // --- Room + view selectors ---
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "EmptyJar",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                SegmentedPills(
+                    options = JarRoom.entries.map { it.label },
+                    selectedIndex = room.ordinal,
+                    onSelect = { viewModel.setRoomMode(JarRoom.entries[it].name) }
                 )
-                Text(
-                    "${viewModel.currentYear}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                SegmentedPills(
+                    options = JarViewPreset.entries.map { it.label },
+                    selectedIndex = viewPreset.ordinal,
+                    onSelect = { viewPreset = JarViewPreset.entries[it] }
                 )
             }
 
-            // The jar, centre-stage, taking all the room it can.
-            JarExperience(
-                notes = yearNotes,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                gravity = motion.gravity,
-                shakeEvents = motion.shakeEvents,
-                quality = quality,
-                reducedMotion = reducedMotion,
-                feedback = feedback,
-                onSlipSelected = { noteId -> onOpenNote(noteId) },
-                lidOpenSignal = lidOpenSignal,
-                newSlipSignal = newSlipSignal,
-                breakSignal = breakSignal,
-                onBreakFinished = { /* Breaking happens on the break screen. */ },
-                // Sealed jar: slips in the scene never reveal their text.
-                sealed = settings?.sealNotes == true && !jarOpened,
-                // Follow the in-app appearance, not just the system theme,
-                // so the studio backdrop matches the screen behind it.
-                darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            )
+            Spacer(Modifier.weight(1f))
 
-            // One-time gesture hints, fading away.
             AnimatedVisibility(
                 visible = hintsVisible,
-                enter = fadeIn(),
-                exit = fadeOut()
+                enter = fadeIn(), exit = fadeOut()
             ) {
                 Text(
-                    "Drag to spin · Tap a slip to read it · Shake to stir",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Drag to look around · Tap a slip to unfold it · Shake to stir",
+                    style = SerifHeading.copy(fontSize = 13.sp),
+                    color = MomentColors.Chocolate,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = EJSpace.xs)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MomentColors.FrostedCream.copy(alpha = 0.85f))
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
 
-            // Quiet stats — plain text, no pills.
-            Text(
-                text = buildString {
-                    append(slipCountLabel(yearNotes.size))
-                    if (stats.currentStreak > 0) {
-                        append("  ·  ")
-                        append(streakLabel(stats.currentStreak))
-                    }
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(Modifier.height(EJSpace.xxs))
-
-            // Refined break-day countdown.
-            when {
-                jarOpened -> QuietAction(
-                    text = "Your jar is open · See your Wrapped",
-                    onClick = onOpenWrapped
-                )
-                breakDue -> QuietAction(
-                    text = "Break day is here · Break the jar",
-                    accent = true,
-                    onClick = onOpenBreak
-                )
-                breakDate != null -> Text(
-                    text = "Break day ${formatShortDate(breakDate)} · in ${dayCountLabel(daysLeft)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Drive sync status, whisper-quiet, only when signed in.
-            if (syncState.isSignedIn) {
-                val (syncIcon, syncLabel) = when {
-                    syncState.phase == SyncUiState.Phase.Syncing ->
-                        Icons.Filled.Sync to "Syncing…"
-                    syncState.offline ->
-                        Icons.Filled.CloudOff to "Offline — will sync later"
-                    syncState.phase == SyncUiState.Phase.NeedsAuth ->
-                        Icons.Filled.CloudOff to "Drive needs your OK"
-                    syncState.phase == SyncUiState.Phase.Error ->
-                        Icons.Filled.CloudOff to "Sync issue"
-                    syncState.lastSyncAt != null ->
-                        Icons.Filled.CloudDone to "Synced"
-                    else -> Icons.Filled.Sync to "Not synced yet"
-                }
-                Spacer(Modifier.height(EJSpace.xxs))
+            // Replay progress pill.
+            if (replaying && replayNotes.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onOpenSettings
-                        )
-                        .padding(horizontal = EJSpace.xs)
+                        .align(Alignment.CenterHorizontally)
+                        .shadow(8.dp, RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MomentColors.Chocolate)
+                        .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
                 ) {
-                    Icon(
-                        imageVector = syncIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(EJIconSize.sm)
-                    )
-                    Spacer(Modifier.width(5.dp))
                     Text(
-                        text = syncLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "Replaying ${replayIndex + 1} of ${replayNotes.size}",
+                        style = SerifHeading.copy(fontSize = 14.sp),
+                        color = MomentColors.Parchment
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MomentColors.Parchment.copy(alpha = 0.18f))
+                            .clickable(role = Role.Button) { replaying = false },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Stop,
+                            contentDescription = "Stop replay",
+                            tint = MomentColors.Parchment,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(Modifier.height(EJSpace.lg))
+            Spacer(Modifier.height(10.dp))
 
-            // The one prioritised action.
-            Text(
-                text = if (notedToday) "Today's memory is in." else "What good happened today?",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
+            // Break / Wrapped / sync quiet actions.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when {
+                    jarOpened -> QuietPill("Jar open · See Wrapped", onOpenWrapped)
+                    breakDue -> QuietPill("Break day is here · Break the jar", onOpenBreak)
+                }
+                if (syncState.isSignedIn) {
+                    if (jarOpened || breakDue) Spacer(Modifier.width(8.dp))
+                    val (icon, label) = when {
+                        syncState.phase == SyncUiState.Phase.Syncing ->
+                            Icons.Filled.Sync to "Syncing…"
+                        syncState.offline -> Icons.Filled.CloudOff to "Offline"
+                        syncState.phase == SyncUiState.Phase.NeedsAuth ->
+                            Icons.Filled.CloudOff to "Drive needs your OK"
+                        syncState.phase == SyncUiState.Phase.Error ->
+                            Icons.Filled.CloudOff to "Sync issue"
+                        syncState.lastSyncAt != null ->
+                            Icons.Filled.CloudDone to "Synced"
+                        else -> Icons.Filled.Sync to "Not synced yet"
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MomentColors.FrostedCream.copy(alpha = 0.85f))
+                            .clickable(role = Role.Button, onClick = onOpenSettings)
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Icon(
+                            icon, contentDescription = null,
+                            tint = MomentColors.Cocoa,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            label,
+                            style = SerifHeading.copy(fontSize = 12.sp),
+                            color = MomentColors.Cocoa
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (replayNotes.isNotEmpty() && !sealed) {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 54.dp)
+                            .shadow(6.dp, RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MomentColors.FrostedCream.copy(alpha = 0.94f))
+                            .clickable(role = Role.Button) {
+                                replaying = !replaying
+                                if (replaying) replayIndex = 0
+                            }
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (replaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = MomentColors.Chocolate,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (replayDay == today) "Replay today" else "Replay day",
+                                style = SerifHeading.copy(fontSize = 15.sp),
+                                color = MomentColors.Chocolate
+                            )
+                        }
+                    }
+                }
+                PillButton(
+                    text = if (notedToday) "Write another moment" else "Write a moment",
+                    filled = true,
+                    onClick = { writeMoment() },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        UnfoldOverlay(
+            notes = yearNotes,
+            index = unfoldIndex ?: 0,
+            visible = unfoldIndex != null && !sealed,
+            onIndexChange = { unfoldIndex = it },
+            onRefold = { unfoldIndex = null },
+            onOpenDetail = { id ->
+                unfoldIndex = null
+                onOpenNote(id)
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun CounterPill(
+    kind: MomentKind,
+    count: Int,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                if (selected) kind.accent().copy(alpha = 0.55f)
+                else MomentColors.Cream.copy(alpha = 0.8f)
             )
-            Spacer(Modifier.height(EJSpace.sm))
-            GlassButton(
-                text = if (notedToday) "Add another memory" else "Add today's memory",
-                icon = Icons.Filled.Add,
-                onClick = { addSlipWithLid() },
-                modifier = Modifier.fillMaxWidth()
-            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(11.dp)
+                .clip(CircleShape)
+                .background(kind.accent())
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            "$count ${kind.label}",
+            style = SerifHeading.copy(fontSize = 15.sp),
+            color = MomentColors.Chocolate
+        )
+    }
+}
+
+@Composable
+private fun SegmentedPills(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .shadow(6.dp, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(MomentColors.FrostedCream.copy(alpha = 0.88f))
+            .padding(4.dp)
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (selected) MomentColors.Chocolate else Color.Transparent
+                    )
+                    .clickable(role = Role.Button) { onSelect(index) }
+                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label,
+                    style = SerifHeading.copy(fontSize = 13.sp),
+                    color = if (selected) {
+                        MomentColors.Parchment
+                    } else {
+                        MomentColors.Cocoa
+                    }
+                )
+            }
         }
     }
 }
 
-/** A quiet centred text action (break day / Wrapped), 48dp target. */
 @Composable
-private fun QuietAction(
-    text: String,
-    onClick: () -> Unit,
-    accent: Boolean = false
-) {
+private fun QuietPill(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = EJSpace.sm),
+            .clip(RoundedCornerShape(999.dp))
+            .background(MomentColors.Chocolate)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (accent) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            textAlign = TextAlign.Center
+            text,
+            style = SerifHeading.copy(fontSize = 13.sp),
+            color = MomentColors.Parchment
         )
     }
 }

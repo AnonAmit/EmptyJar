@@ -57,7 +57,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.diagnostics.CrashReports
-import com.anonamit.emptyjar.diagnostics.EngineGuard
 import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.components.CrashReportsDialog
@@ -88,7 +87,7 @@ import java.util.Locale
  * native date/time pickers. Top-level screen: no back button.
  *
  * Every v1/v2 setting is preserved: break day, seal, haptics, sound,
- * reduced motion, jar quality, Drive backup (all sync states),
+ * reduced motion, room, Drive backup (all sync states),
  * daily reminder, export, fresh jar, about. New: Appearance
  * (System/Light/Dark) and a Developer section at the bottom holding
  * the renderer indicator and the test-break action. Destructive
@@ -111,7 +110,6 @@ fun SettingsScreen(
     var confirmTestBreak by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var showCrashReports by remember { mutableStateOf(false) }
-    var engineEnabled by remember { mutableStateOf(!EngineGuard.safeMode) }
     val crashReportCount = remember(showCrashReports) { CrashReports.list(context).size }
     val appVersion = remember {
         try {
@@ -257,13 +255,12 @@ fun SettingsScreen(
                 )
                 EJRowSeparator()
                 EJListRow(
-                    title = "Jar quality",
+                    title = "Room",
                     icon = Icons.Filled.Tune,
-                    subtitle = when (s.qualityMode) {
-                        "HIGH" -> "Richest glass, light, and physics"
-                        "BALANCED" -> "A smooth middle ground"
-                        "LITE" -> "Kindest to battery and older phones"
-                        else -> "The jar picks what your phone handles best"
+                    subtitle = when (s.roomMode) {
+                        "LIBRARY" -> "The night library, moon window and lamp"
+                        "RAINY" -> "Rain on the window, candles lit"
+                        else -> "The tea room, shoji light and incense"
                     }
                 )
                 Box(
@@ -275,13 +272,12 @@ fun SettingsScreen(
                 ) {
                     GlassSegmentedControl(
                         options = listOf(
-                            "AUTO" to "Auto",
-                            "HIGH" to "High",
-                            "BALANCED" to "Balanced",
-                            "LITE" to "Lite"
+                            "TEA" to "Tea",
+                            "LIBRARY" to "Library",
+                            "RAINY" to "Rainy"
                         ),
-                        selectedValue = s.qualityMode,
-                        onSelect = { viewModel.setQualityMode(it) }
+                        selectedValue = s.roomMode,
+                        onSelect = { viewModel.setRoomMode(it) }
                     )
                 }
             }
@@ -340,7 +336,7 @@ fun SettingsScreen(
                             appendLine("My EmptyJar memories")
                             appendLine()
                             notes.forEach { note ->
-                                appendLine("${formatNoteDate(note.createdAt)} ${note.mood ?: ""}")
+                                appendLine("${formatNoteDate(note.createdAt)} ${com.anonamit.emptyjar.domain.momentLabel(note)}")
                                 appendLine(note.text)
                                 appendLine()
                             }
@@ -395,7 +391,7 @@ fun SettingsScreen(
             EJGroupedList(title = "About") {
                 EJListRow(
                     title = "EmptyJar",
-                    subtitle = "One good thing every day, one jar a year. " +
+                    subtitle = "Fold your day — good and tough moments, one jar a year. " +
                         "Made by Amit Sahani. Open source from India.",
                     value = appVersion
                 )
@@ -412,32 +408,6 @@ fun SettingsScreen(
                     title = "Renderer",
                     icon = Icons.Filled.Tune,
                     subtitle = JarRendererInfo.rendererLabel()
-                )
-                EJRowSeparator()
-                EJListRow(
-                    title = "Quality mode",
-                    icon = Icons.Filled.Speed,
-                    value = s.qualityMode.lowercase()
-                        .replaceFirstChar { it.uppercase() }
-                )
-                EJRowSeparator()
-                EJSwitchRow(
-                    title = "3D engine (Filament)",
-                    icon = Icons.Filled.Tune,
-                    subtitle = if (engineEnabled) {
-                        "Real 3D glass jar. Turns itself off if it ever crashes the app."
-                    } else {
-                        "Safe mode: Canvas jar. Turn on and restart the app to retry 3D."
-                    },
-                    checked = engineEnabled,
-                    onCheckedChange = { enabled ->
-                        engineEnabled = enabled
-                        if (enabled) {
-                            EngineGuard.clearSafeMode()
-                        } else {
-                            EngineGuard.enableSafeMode("disabled by user in Developer settings")
-                        }
-                    }
                 )
                 EJRowSeparator()
                 EJListRow(

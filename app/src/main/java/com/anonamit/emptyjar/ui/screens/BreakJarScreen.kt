@@ -79,7 +79,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.data.Note
 import com.anonamit.emptyjar.feedback.FeedbackEngine
 import com.anonamit.emptyjar.feedback.rememberMotionState
-import com.anonamit.emptyjar.jar3d.JarController
 import com.anonamit.emptyjar.jar3d.JarExperience
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.wrapped.CeremonyColors
@@ -102,11 +101,11 @@ import java.time.LocalDate
 import kotlin.math.sin
 
 /**
- * Break the jar (v3): the ceremony as a deliberate sequence, not a button.
+ * Break the jar (v4, Canvas scene): the ceremony as a deliberate sequence, not a button.
  *
  * Ready → destructive confirmation → press-and-hold anticipation (the room
  * dims, the jar draws closer, tension builds in the ring) → 3·2·1 with
- * glass taps → fracture/shard spill via the jar3d engine → papers out →
+ * glass taps → fracture/shard spill via the Canvas jar → papers out →
  * unfold-and-read list. Memories are never deleted; breaking only marks
  * the year opened (existing [JarViewModel.breakJar]) and the archive,
  * Wrapped included, stays intact.
@@ -115,17 +114,10 @@ import kotlin.math.sin
  * reached or the year is already opened (the Developer-settings test
  * break marks it opened, then routes here, so it lands in Ready).
  *
- * Jar API assumptions (defensive, against the current contract):
- * - [JarExperience] takes `breakSignal: SharedFlow<Unit>` and reports
- *   `onBreakFinished`. An externally-owned [JarController] is passed in
- *   so anticipation can call `focusCamera()` for the cinematic glide
- *   (the engine also glides closer itself once cracking starts); a
- *   subtle wrapper scale/dim layers on top and is the whole effect on
- *   the Canvas fallback, where focusCamera is a no-op.
- * - A safety timeout reveals the year if the engine never reports back
- *   (e.g. Canvas fallback failure), so the user is never stranded.
- * - [FeedbackEngine] is used concretely (not just as JarFeedbackSink) for
- *   playShatter/playGlassTap, gated by the same settings it self-gates on.
+ * A safety timeout reveals the year if the scene never reports back,
+ * so the user is never stranded. [FeedbackEngine] is used concretely
+ * for playShatter/playGlassTap, gated by the same settings it
+ * self-gates on.
  */
 private enum class BreakPhase {
     LOCKED, EMPTY, READY, HOLD, COUNTDOWN, BREAKING, SPILLED, READING
@@ -158,7 +150,6 @@ fun BreakJarScreen(
     }
     DisposableEffect(feedback) { onDispose { feedback.release() } }
 
-    val jarController = remember { JarController() }
     val motion = rememberMotionState()
     val lidOpenSignal = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val newSlipSignal = remember { MutableSharedFlow<Long>(extraBufferCapacity = 1) }
@@ -201,29 +192,19 @@ fun BreakJarScreen(
         }
     }
 
-    // Anticipation: glide the camera in while the ring fills.
-    LaunchedEffect(currentPhase) {
-        if (currentPhase == BreakPhase.HOLD) {
-            jarController.focusCamera(distance = 2.35f, durationSeconds = 1.8f)
-        }
-    }
-
     // Countdown ticks, then fracture.
     LaunchedEffect(currentPhase) {
         if (currentPhase == BreakPhase.COUNTDOWN) {
             for (tick in 3 downTo 1) {
                 countdown = tick
                 feedback.playGlassTap(0.35f + (3 - tick) * 0.22f)
-                if (!reducedMotion) {
-                    jarController.shakeJar(0.30f + (3 - tick) * 0.18f)
-                }
                 delay(if (reducedMotion) 320 else 520)
             }
             startBreaking()
         }
     }
 
-    // Safety net: if the engine never reports back, still reveal the year.
+    // Safety net: if the scene never reports back, still reveal the year.
     LaunchedEffect(currentPhase) {
         if (currentPhase == BreakPhase.BREAKING) {
             delay(6_000)
@@ -379,7 +360,7 @@ fun BreakJarScreen(
                             newSlipSignal = newSlipSignal,
                             breakSignal = breakSignal,
                             onBreakFinished = { finishBreak() },
-                            controller = jarController,
+                            showRoomBackdrop = false,
                             sealed = (settings?.sealNotes == true) &&
                                 !alreadyOpened &&
                                 currentPhase != BreakPhase.SPILLED,

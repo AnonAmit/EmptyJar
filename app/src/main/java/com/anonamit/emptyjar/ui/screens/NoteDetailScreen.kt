@@ -1,6 +1,5 @@
 package com.anonamit.emptyjar.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.domain.momentKind
+import com.anonamit.emptyjar.domain.paperIndex
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.FoldedPaperCard
@@ -51,10 +52,9 @@ import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.util.formatNoteDate
 import java.time.LocalDate
 
-private val moods = listOf("😊", "🥰", "😂", "😌", "🎉", "💪", "🌟", "❤️")
 
 /**
- * One memory, unfolded (v3): the paper slip opens from its top edge
+ * One moment, unfolded (v4): the paper slip opens from its top edge
  * as if just pulled from the jar, editable in place. Sealed slips
  * stay folded — no text renders. Edit/delete/seal behaviour matches
  * v1/v2; deletion always confirms.
@@ -67,7 +67,8 @@ fun NoteDetailScreen(
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
     var text by remember { mutableStateOf("") }
-    var mood by remember { mutableStateOf<String?>(null) }
+    var kind by remember { mutableStateOf(com.anonamit.emptyjar.domain.MomentKind.GOOD) }
+    var paper by remember { mutableStateOf(0) }
     var confirmDelete by remember { mutableStateOf(false) }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val reducedMotion = settings?.reducedMotion ?: false
@@ -76,7 +77,8 @@ fun NoteDetailScreen(
         note = viewModel.noteById(noteId)
         note?.let {
             text = it.text
-            mood = it.mood
+            kind = it.momentKind
+            paper = it.paperIndex
         }
     }
 
@@ -101,7 +103,7 @@ fun NoteDetailScreen(
                 .padding(horizontal = EJSpace.screen)
         ) {
             Spacer(Modifier.height(EJSpace.xs))
-            GlassTopBar(title = "Memory", onBack = onBack)
+            GlassTopBar(title = "Moment", onBack = onBack)
             Spacer(Modifier.height(EJSpace.lg))
 
             val current = note
@@ -120,11 +122,12 @@ fun NoteDetailScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (!current.mood.isNullOrBlank() && !sealed) {
+                if (!sealed) {
                     Spacer(Modifier.size(EJSpace.xs))
                     Text(
-                        text = current.mood,
-                        style = MaterialTheme.typography.bodyLarge
+                        text = "· ${kind.label}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -174,31 +177,45 @@ fun NoteDetailScreen(
 
                 Spacer(Modifier.height(EJSpace.xl))
                 Text(
-                    "Mood",
+                    "Moment",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(EJSpace.xs))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                ) {
-                    moods.forEach { m ->
+                Row {
+                    com.anonamit.emptyjar.domain.MomentKind.entries.forEach { entry ->
                         GlassChip(
-                            label = m,
-                            selected = mood == m,
-                            onClick = { mood = if (mood == m) null else m }
+                            label = entry.label,
+                            selected = kind == entry,
+                            onClick = { kind = entry }
                         )
                         Spacer(Modifier.padding(horizontal = 4.dp))
                     }
                 }
-
+                Spacer(Modifier.height(EJSpace.md))
+                Text(
+                    "Paper",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(EJSpace.xs))
+                Row {
+                    repeat(3) { index ->
+                        GlassChip(
+                            label = "Paper ${index + 1}",
+                            selected = paper == index,
+                            onClick = { paper = index }
+                        )
+                        Spacer(Modifier.padding(horizontal = 4.dp))
+                    }
+                }
                 Spacer(Modifier.height(EJSpace.xxl))
                 GlassButton(
                     text = "Save changes",
                     icon = Icons.Filled.Check,
                     enabled = text.isNotBlank(),
                     onClick = {
-                        viewModel.updateNote(current, text, mood)
+                        viewModel.updateNote(current, text, com.anonamit.emptyjar.domain.encodeMoment(kind, paper))
                         onBack()
                     },
                     modifier = Modifier.fillMaxWidth()
