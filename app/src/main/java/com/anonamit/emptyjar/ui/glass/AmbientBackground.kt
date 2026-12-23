@@ -1,24 +1,18 @@
 package com.anonamit.emptyjar.ui.glass
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import kotlin.math.sin
 
 /**
- * The studio background (v3): flat neutral, matching the jar scene
- * background (#F5F5F7 light / #0B0B0D dark) so the 3D jar blends into
- * the screen with no visible seam. One barely-there neutral light
- * pool behind the hero gives depth; there is no colour wash, no
- * drifting gradient, and nothing animates.
- *
- * [azimuth] is accepted for API compatibility and shifts the light
- * pool a few percent with the jar's facing. [dim] darkens the scene
- * for cinematic moments (break ceremony). [reducedMotion] is accepted
- * for compatibility; the background is already still.
+ * The parchment room background (v4): warm cream gradient with a soft
+ * light pool and faint paper grain. [dim] darkens for cinematic
+ * moments (break ceremony). Static by design — the jar scene carries
+ * the motion.
  */
 @Composable
 fun AmbientBackground(
@@ -28,26 +22,48 @@ fun AmbientBackground(
     dim: Float = 0f
 ) {
     val dark = isGlassDark()
-    val background = MaterialTheme.colorScheme.background
 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
-        drawRect(color = background)
+        drawRect(
+            brush = Brush.verticalGradient(
+                if (dark) {
+                    listOf(Color(0xFF2E211A), Color(0xFF211812), Color(0xFF1A120D))
+                } else {
+                    listOf(Color(0xFFFBF3DF), Color(0xFFF6EEDD), Color(0xFFEFDFC2))
+                }
+            )
+        )
 
-        // Subtle neutral studio light, centred a little above middle.
         val shift = azimuth.coerceIn(-1f, 1f) * w * 0.04f
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (dark) 0.05f else 0.55f),
+                    Color(0xFFFFF3D6).copy(alpha = if (dark) 0.10f else 0.65f),
                     Color.Transparent
                 ),
-                center = Offset(w * 0.5f + shift, h * 0.38f),
+                center = Offset(w * 0.5f + shift, h * 0.36f),
                 radius = maxOf(w, h) * 0.72f
             )
         )
+
+        // Paper grain: deterministic faint speckles.
+        val grain = if (dark) {
+            Color.White.copy(alpha = 0.05f)
+        } else {
+            Color(0xFF8A6A4A).copy(alpha = 0.07f)
+        }
+        for (i in 0..140) {
+            val gx = ((sin(i * 127.1) * 43758.5453) % 1.0).let {
+                (if (it < 0) it + 1 else it).toFloat()
+            } * w
+            val gy = ((sin(i * 311.7) * 12543.123) % 1.0).let {
+                (if (it < 0) it + 1 else it).toFloat()
+            } * h
+            drawCircle(grain, 1.4f, Offset(gx, gy))
+        }
 
         if (dim > 0f) {
             drawRect(color = Color.Black.copy(alpha = (dim * 0.62f).coerceIn(0f, 0.85f)))

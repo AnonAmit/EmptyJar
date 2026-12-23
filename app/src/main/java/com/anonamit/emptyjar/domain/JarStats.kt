@@ -90,6 +90,7 @@ object StatsCalculator {
             .map { it.key to it.value }
 
         val moodCounts = notes.mapNotNull { it.mood }
+            .filter { !com.anonamit.emptyjar.domain.isEncodedMoment(it) }
             .groupingBy { it }.eachCount().entries
             .sortedByDescending { it.value }
             .map { it.key to it.value }

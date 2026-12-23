@@ -90,7 +90,7 @@ data class GlassPalette(
 fun glassPalette(): GlassPalette =
     if (isGlassDark()) {
         GlassPalette(
-            base = Color(0xFF1C1C1F).copy(alpha = 0.68f),
+            base = Color(0xFF2E211A).copy(alpha = 0.72f),
             lightTop = Color.White.copy(alpha = 0.10f),
             lightBottom = Color.White.copy(alpha = 0.02f),
             borderTop = Color.White.copy(alpha = 0.28f),
@@ -101,13 +101,13 @@ fun glassPalette(): GlassPalette =
         )
     } else {
         GlassPalette(
-            base = Color.White.copy(alpha = 0.72f),
+            base = Color(0xFFFFFBF0).copy(alpha = 0.78f),
             lightTop = Color.White.copy(alpha = 0.55f),
             lightBottom = Color.White.copy(alpha = 0.10f),
             borderTop = Color.White.copy(alpha = 0.90f),
-            borderBottom = Color(0xFF1D1D1F).copy(alpha = 0.08f),
+            borderBottom = Color(0xFF3B2A20).copy(alpha = 0.10f),
             highlight = Color.White.copy(alpha = 0.45f),
-            shadow = Color(0xFF1D1D1F).copy(alpha = 0.16f),
+            shadow = Color(0xFF3B2A20).copy(alpha = 0.20f),
             scrim = Color.White.copy(alpha = 0.10f)
         )
     }

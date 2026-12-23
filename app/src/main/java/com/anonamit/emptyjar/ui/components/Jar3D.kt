@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 
 /**
- * Legacy jar composable kept for the existing screens.
+ * Legacy jar composable (Canvas scene) kept for the existing screens.
  *
- * The real 3D engine lives in `com.anonamit.emptyjar.jar3d.JarExperience`
+ * The painted jar scene lives in `com.anonamit.emptyjar.jar3d.JarExperience`
  * (EmptyJar v3.0.0). This wrapper preserves the old
  * `Jar3D(noteCount, breakProgress, interactive)` signature so JarHomeScreen
  * and BreakJarScreen keep compiling until they are rewired to the full
@@ -29,7 +29,7 @@ import java.time.LocalDate
  * Mapping:
  * - [noteCount] becomes synthetic notes (ids 1..noteCount); growth drops a slip.
  * - [breakProgress] crossing 0.02 fires the break ceremony once.
- * - [interactive] is accepted for compatibility; the 3D engine is always
+ * - [interactive] is accepted for compatibility; the scene is always
  *   interactive (orbiting during the break ceremony is harmless).
  */
 @Composable

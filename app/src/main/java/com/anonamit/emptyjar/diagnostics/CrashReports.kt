@@ -18,8 +18,8 @@ import java.util.Locale
  *   filesDir/crash-reports/<timestamp>.txt (last [MAX_REPORTS] kept),
  *   then chains to the previous handler so the process still dies
  *   normally. The handler is fully defensive: it cannot throw.
- * - Native crashes (SIGSEGV in Filament) can't be caught by any Java
- *   handler; those are covered by [EngineGuard]'s breadcrumb marker,
+ * - v4 removed the native engine entirely, so the old Filament
+ *   SIGSEGV class (and its breadcrumb guard) no longer exists;
  *   which synthesises a report on the next launch.
  * - Reports are surfaced in-app (launch dialog + Settings → Developer)
  *   with view / copy / share / delete.

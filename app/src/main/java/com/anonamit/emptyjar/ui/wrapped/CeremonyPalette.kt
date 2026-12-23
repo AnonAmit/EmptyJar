@@ -293,7 +293,7 @@ fun MemorySlipCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showMood && !note.mood.isNullOrBlank() && excerpt != null) {
-                    Text(note.mood, fontSize = 17.sp)
+                    Text(com.anonamit.emptyjar.domain.momentLabel(note), fontSize = 15.sp)
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(

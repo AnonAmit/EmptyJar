@@ -1,7 +1,9 @@
 package com.anonamit.emptyjar.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +30,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StickyNote2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,30 +40,50 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.domain.MomentKind
+import com.anonamit.emptyjar.domain.momentKind
+import com.anonamit.emptyjar.domain.paperIndex
 import com.anonamit.emptyjar.ui.JarViewModel
-import com.anonamit.emptyjar.ui.components.NoteCard
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
-import com.anonamit.emptyjar.ui.theme.EJIconSize
-import com.anonamit.emptyjar.ui.theme.EJRadius
+import com.anonamit.emptyjar.ui.moment.HandwrittenStyle
+import com.anonamit.emptyjar.ui.moment.MomentColors
+import com.anonamit.emptyjar.ui.moment.SerifDisplay
+import com.anonamit.emptyjar.ui.moment.SerifHeading
+import com.anonamit.emptyjar.ui.moment.TinyCaps
+import com.anonamit.emptyjar.ui.moment.UnfoldOverlay
+import com.anonamit.emptyjar.ui.moment.accent
+import com.anonamit.emptyjar.ui.moment.dayPartLabel
+import com.anonamit.emptyjar.ui.moment.formatMomentDay
+import com.anonamit.emptyjar.ui.moment.formatMomentTime
+import com.anonamit.emptyjar.ui.moment.paperColor
 import com.anonamit.emptyjar.ui.theme.EJSpace
-import com.anonamit.emptyjar.ui.theme.memoryCountLabel
-import com.anonamit.emptyjar.ui.theme.slipCountLabel
-import com.anonamit.emptyjar.util.formatMonth
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+
+private enum class LedgerFilter(val label: String) {
+    ALL("All"), GOOD("Good"), TOUGH("Tough")
+}
 
 /**
- * Memories (v3): an editorial archive. Large title, a quiet search
- * field, month group headers, and paper slips. Sealed slips are
- * folded paper with no text or preview. Top-level screen: no back
- * button — the dock is the way around. Search, sealing, and grouping
- * behave exactly as before.
+ * Day Ledger (v4): search, All/Good/Tough pills, day groups with
+ * pastel folded-corner cards. Tapping a card unfolds it over the
+ * scene. Sealed slips stay folded — no text, no kind, no preview.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -71,18 +94,40 @@ fun NotesScreen(
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(LedgerFilter.ALL) }
+    var unfoldIndex by remember { mutableStateOf<Int?>(null) }
     val reducedMotion = settings?.reducedMotion ?: false
 
     val sealed = (settings?.sealNotes == true) &&
         settings?.openedYear != viewModel.currentYear &&
         LocalDate.now().isBefore(settings?.breakDate ?: LocalDate.MAX)
 
-    val filtered = remember(notes, query, sealed) {
-        if (query.isBlank() || sealed) notes
-        else notes.filter { it.text.contains(query, ignoreCase = true) }
+    fun isSealed(note: Note): Boolean = sealed && note.year == viewModel.currentYear
+
+    val filtered = remember(notes, query, filter, sealed) {
+        notes.filter { note ->
+            val kindOk = sealed || when (filter) {
+                LedgerFilter.ALL -> true
+                LedgerFilter.GOOD -> note.momentKind == MomentKind.GOOD
+                LedgerFilter.TOUGH -> note.momentKind == MomentKind.TOUGH
+            }
+            val queryOk = query.isBlank() || sealed ||
+                note.text.contains(query, ignoreCase = true)
+            kindOk && queryOk
+        }
     }
+
+    val today = LocalDate.now()
     val grouped = remember(filtered) {
-        filtered.groupBy { formatMonth(it.createdAt) }
+        filtered.groupBy { note ->
+            val day = Instant.ofEpochMilli(note.createdAt)
+                .atZone(ZoneId.systemDefault()).toLocalDate()
+            when (day) {
+                today -> "Today"
+                today.minusDays(1) -> "Yesterday"
+                else -> formatMomentDay(note.createdAt)
+            }
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -97,62 +142,60 @@ fun NotesScreen(
                 .statusBarsPadding()
                 .padding(horizontal = EJSpace.screen)
         ) {
-            Spacer(Modifier.height(EJSpace.md))
+            Spacer(Modifier.height(14.dp))
             Text(
-                "Memories",
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                "Day Ledger",
+                style = SerifDisplay.copy(fontSize = 34.sp),
+                color = MomentColors.Chocolate
             )
-            Spacer(Modifier.height(EJSpace.xxs))
             Text(
-                memoryCountLabel(notes.size),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "${notes.size} " + if (notes.size == 1) "moment folded in" else "moments folded in",
+                style = SerifHeading.copy(fontSize = 14.sp),
+                color = MomentColors.SoftBrown
             )
 
-            Spacer(Modifier.height(EJSpace.md))
+            Spacer(Modifier.height(16.dp))
 
-            // Quiet search field: solid muted fill, iOS-style.
+            // Search.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .alpha(if (sealed) 0.55f else 1f)
-                    .clip(RoundedCornerShape(EJRadius.sm))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(start = EJSpace.sm, end = EJSpace.xxs)
+                    .shadow(4.dp, RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(MomentColors.FrostedCream.copy(alpha = 0.92f))
+                    .padding(start = 16.dp, end = 6.dp)
             ) {
                 Icon(
                     Icons.Filled.Search,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(EJIconSize.md)
+                    tint = MomentColors.SoftBrown,
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(Modifier.size(EJSpace.xs))
+                Spacer(Modifier.width(8.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
                         enabled = !sealed,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface
+                        textStyle = SerifHeading.copy(
+                            fontSize = 16.sp,
+                            color = MomentColors.Chocolate
                         ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        cursorBrush = SolidColor(MomentColors.Chocolate),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .semantics {
-                                contentDescription = "Search your memories"
-                            },
+                            .semantics { contentDescription = "Search your moments" },
                         decorationBox = { inner ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
                                     Text(
-                                        "Search",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme
-                                            .onSurfaceVariant.copy(alpha = 0.75f)
+                                        "Search moments…",
+                                        style = SerifHeading.copy(fontSize = 16.sp),
+                                        color = MomentColors.SoftBrown.copy(alpha = 0.8f)
                                     )
                                 }
                                 inner()
@@ -165,123 +208,267 @@ fun NotesScreen(
                         Icon(
                             Icons.Filled.Close,
                             contentDescription = "Clear search",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(EJIconSize.md)
+                            tint = MomentColors.SoftBrown
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // All / Good / Tough filter pills.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LedgerFilter.entries.forEach { entry ->
+                    val selected = filter == entry
+                    val dot = when (entry) {
+                        LedgerFilter.ALL -> null
+                        LedgerFilter.GOOD -> MomentKind.GOOD
+                        LedgerFilter.TOUGH -> MomentKind.TOUGH
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (selected) MomentColors.Chocolate
+                                else MomentColors.FrostedCream.copy(alpha = 0.9f)
+                            )
+                            .clickable(role = Role.Button) { filter = entry }
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        if (dot != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(dot.accent())
+                            )
+                            Spacer(Modifier.width(7.dp))
+                        }
+                        Text(
+                            entry.label,
+                            style = SerifHeading.copy(fontSize = 14.sp),
+                            color = if (selected) {
+                                MomentColors.Parchment
+                            } else {
+                                MomentColors.Cocoa
+                            }
                         )
                     }
                 }
             }
 
             if (sealed) {
-                Spacer(Modifier.height(EJSpace.sm))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = EJSpace.xxs)
-                ) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(EJIconSize.sm)
+                        tint = MomentColors.SoftBrown,
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.size(EJSpace.xs))
+                    Spacer(Modifier.width(7.dp))
                     Text(
-                        "Your jar is sealed. Slips open when you break it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "Your jar is sealed. Slips unfold when you break it.",
+                        style = SerifHeading.copy(fontSize = 13.sp),
+                        color = MomentColors.SoftBrown
                     )
                 }
             }
 
-            Spacer(Modifier.height(EJSpace.xs))
-
             if (filtered.isEmpty()) {
-                EmptyArchive(searching = notes.isNotEmpty())
+                EmptyLedger(searching = notes.isNotEmpty())
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(
-                        top = EJSpace.xs,
+                        top = 14.dp,
                         bottom = EJSpace.navClearance
                     ),
-                    verticalArrangement = Arrangement.spacedBy(EJSpace.sm),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    grouped.forEach { (month, monthNotes) ->
-                        stickyHeader(key = "header-$month") {
+                    grouped.forEach { (day, dayNotes) ->
+                        stickyHeader(key = "header-$day") {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .padding(top = EJSpace.md, bottom = EJSpace.xs)
+                                    .background(MomentColors.Cream.copy(alpha = 0.92f))
+                                    .padding(top = 12.dp, bottom = 6.dp)
                             ) {
                                 Text(
-                                    month,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    day,
+                                    style = SerifHeading.copy(fontSize = 19.sp),
+                                    color = MomentColors.Chocolate,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    slipCountLabel(monthNotes.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    "${dayNotes.size}",
+                                    style = TinyCaps,
+                                    color = MomentColors.SoftBrown
                                 )
                             }
                         }
-                        items(monthNotes, key = { it.id }) { note ->
-                            NoteCard(
+                        items(dayNotes, key = { it.id }) { note ->
+                            LedgerCard(
                                 note = note,
-                                sealed = sealed && note.year == viewModel.currentYear,
-                                onClick = { onOpenNote(note.id) },
-                                modifier = Modifier.animateItem()
+                                sealed = isSealed(note),
+                                modifier = Modifier.animateItem(),
+                                onClick = {
+                                    if (!isSealed(note)) {
+                                        unfoldIndex = filtered.indexOfFirst {
+                                            it.id == note.id
+                                        }
+                                    }
+                                }
                             )
                         }
                     }
                 }
             }
         }
+
+        UnfoldOverlay(
+            notes = filtered,
+            index = unfoldIndex ?: 0,
+            visible = unfoldIndex != null,
+            onIndexChange = { unfoldIndex = it },
+            onRefold = { unfoldIndex = null },
+            onOpenDetail = { id ->
+                unfoldIndex = null
+                onOpenNote(id)
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
-/** Thoughtful empty state: no card, just a quiet centred message. */
 @Composable
-private fun EmptyArchive(searching: Boolean) {
+private fun LedgerCard(
+    note: Note,
+    sealed: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val kind = note.momentKind
+    val tilt = remember(note.id) { ((note.id % 5) - 2) * 0.35f }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .rotate(tilt)
+            .shadow(6.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (sealed) Color(0xFFF3EAD2)
+                else paperColor(kind, note.paperIndex)
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(18.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(26.dp)
+        ) {
+            val fold = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(fold, Color.Black.copy(alpha = 0.12f))
+            drawLine(
+                Color.Black.copy(alpha = 0.15f),
+                Offset(0f, 0f), Offset(size.width, size.height),
+                strokeWidth = 2f
+            )
+        }
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (sealed) {
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = MomentColors.Cocoa,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "SEALED",
+                        style = TinyCaps,
+                        color = MomentColors.Cocoa
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(kind.accent())
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        kind.label.uppercase(),
+                        style = TinyCaps,
+                        color = MomentColors.Cocoa
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "${formatMomentTime(note.createdAt)} · ${dayPartLabel(note.createdAt)}",
+                    style = SerifHeading.copy(fontSize = 12.sp),
+                    color = MomentColors.SoftBrown
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (sealed) "Folded away until break day." else note.text,
+                style = HandwrittenStyle.copy(fontSize = 20.sp, lineHeight = 27.sp),
+                color = MomentColors.Chocolate,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyLedger(searching: Boolean) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 72.dp, start = EJSpace.xl, end = EJSpace.xl)
+            .padding(top = 72.dp, start = 32.dp, end = 32.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MomentColors.FrostedCream.copy(alpha = 0.9f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (searching) Icons.Filled.Search else Icons.Filled.StickyNote2,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(EJIconSize.xl)
+                tint = MomentColors.SoftBrown,
+                modifier = Modifier.size(28.dp)
             )
         }
-        Spacer(Modifier.height(EJSpace.md))
+        Spacer(Modifier.height(14.dp))
         Text(
-            if (searching) "No results" else "Nothing in the jar yet",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            if (searching) "No moments match" else "Nothing in the jar yet",
+            style = SerifHeading,
+            color = MomentColors.Chocolate,
             textAlign = TextAlign.Center
         )
-        Spacer(Modifier.height(EJSpace.xxs))
+        Spacer(Modifier.height(6.dp))
         Text(
             if (searching) {
-                "Nothing matches that search."
+                "Try a different word or filter."
             } else {
-                "Today's good moment is waiting to be written down."
+                "Fold your first moment in from the jar."
             },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = SerifHeading.copy(fontSize = 14.sp),
+            color = MomentColors.SoftBrown,
             textAlign = TextAlign.Center
         )
     }

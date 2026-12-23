@@ -112,7 +112,7 @@ private data class NavItemSpec(
 
 private val navItems = listOf(
     NavItemSpec("home", "Jar", Icons.Filled.Liquor, slot = 0),
-    NavItemSpec("notes", "Memories", Icons.Filled.StickyNote2, slot = 1),
+    NavItemSpec("notes", "Ledger", Icons.Filled.StickyNote2, slot = 1),
     NavItemSpec("wrapped", "Wrapped", Icons.Filled.AutoAwesome, slot = 3),
     NavItemSpec("settings", "Settings", Icons.Filled.Settings, slot = 4)
 )
@@ -203,7 +203,7 @@ fun GlassBottomNav(
     }
 }
 
-/** The centred add-memory control: solid ice blue, glass rim, 48dp. */
+/** The centred add-memory control: solid chocolate, glass rim, 48dp. */
 @Composable
 private fun AddMemoryControl(onClick: () -> Unit) {
     val palette = glassPalette()

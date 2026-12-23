@@ -152,6 +152,11 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.setAppearanceMode(mode) }
     }
 
+    /** Room backdrop (TEA/LIBRARY/RAINY). Device-local: no Drive sync. */
+    fun setRoomMode(mode: String) {
+        viewModelScope.launch { settingsStore.setRoomMode(mode) }
+    }
+
     fun markJarHintsSeen() {
         viewModelScope.launch { settingsStore.setHasSeenJarHints(true) }
     }
