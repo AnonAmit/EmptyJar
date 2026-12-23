@@ -13,8 +13,8 @@ android {
         applicationId = "com.anonamit.emptyjar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "3.0.4"
+        versionCode = 9
+        versionName = "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -45,15 +45,13 @@ android {
         }
     }
 
-    // SceneView 2.3.4 ships Java 21 bytecode (class file 65), so the app
-    // must target JVM 21 and CI must run JDK 21.
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     kotlin {
         compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         }
     }
     buildFeatures { compose = true }
@@ -81,10 +79,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.play.services.auth)
     implementation(libs.okhttp)
-    implementation(libs.sceneview)
-    // filamat removed in v3.0.3: runtime shader compilation is the
-    // suspected native-crash path on Mali; glass uses SceneView's
-    // precompiled materials instead (see JarMaterials.kt).
+    // v4.0.0: no Filament/SceneView. The jar is a Compose Canvas
+    // painting, so there is no native engine to crash on Mali GPUs.
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
