@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * EmptyJar v3 theme: cool neutral studio, ice-blue accent, system sans
+ * EmptyJar v4 theme: warm cream room, chocolate brown, serif display
  * for all UI type. The editorial serif lives in [MemoryTextStyle] and
  * is used only for the words of a memory.
  *
@@ -56,7 +56,7 @@ private val LightColors = lightColorScheme(
     surfaceContainerLow = SurfaceLight,
     surfaceContainer = SurfaceMutedLight,
     surfaceContainerHigh = SurfaceMutedLight,
-    surfaceContainerHighest = Color(0xFFE2E2E8),
+    surfaceContainerHighest = Color(0xFFEAD9B8),
     outline = TextTertiaryLight,
     outlineVariant = SeparatorLight,
     scrim = Color.Black,
@@ -67,15 +67,15 @@ private val LightColors = lightColorScheme(
 
 private val DarkColors = darkColorScheme(
     primary = AccentDark,
-    onPrimary = Color.White,
+    onPrimary = Color(0xFF3B2A20),
     primaryContainer = AccentContainerDark,
     onPrimaryContainer = OnAccentContainerDark,
     secondary = TextSecondaryDark,
-    onSecondary = BgDark,
+    onSecondary = Color(0xFF3B2A20),
     secondaryContainer = SurfaceMutedDark,
     onSecondaryContainer = TextDark,
     tertiary = AccentDark,
-    onTertiary = Color.White,
+    onTertiary = Color(0xFF3B2A20),
     tertiaryContainer = AccentContainerDark,
     onTertiaryContainer = OnAccentContainerDark,
     error = ErrorDark,
@@ -91,8 +91,8 @@ private val DarkColors = darkColorScheme(
     surfaceContainerLowest = BgDark,
     surfaceContainerLow = SurfaceDark,
     surfaceContainer = SurfaceMutedDark,
-    surfaceContainerHigh = Color(0xFF2A2A2E),
-    surfaceContainerHighest = Color(0xFF333338),
+    surfaceContainerHigh = Color(0xFF3A2A20),
+    surfaceContainerHighest = Color(0xFF4A3828),
     outline = TextTertiaryDark,
     outlineVariant = SeparatorDark,
     scrim = Color.Black,
@@ -108,40 +108,40 @@ private val DarkColors = darkColorScheme(
  */
 private val AppTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
         fontSize = 34.sp,
         lineHeight = 41.sp,
         letterSpacing = (-0.4).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.3).sp
     ),
     displaySmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.2).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Default,
+        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
         lineHeight = 23.sp
