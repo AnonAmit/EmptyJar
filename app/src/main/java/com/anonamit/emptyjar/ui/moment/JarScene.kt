@@ -107,16 +107,16 @@ private fun jarBodyPath(geo: JarGeometry): Path {
     return Path().apply {
         moveTo(geo.cx - neck, top)
         lineTo(geo.cx - neck, top + geo.jarH * 0.05f)
-        quadraticBezierTo(
+        quadraticTo(
             geo.cx - halfW, top + geo.jarH * 0.07f,
             geo.cx - halfW, shoulderY + geo.jarH * 0.10f
         )
         lineTo(geo.cx - halfW, base - corner)
-        quadraticBezierTo(geo.cx - halfW, base, geo.cx - halfW + corner, base)
+        quadraticTo(geo.cx - halfW, base, geo.cx - halfW + corner, base)
         lineTo(geo.cx + halfW - corner, base)
-        quadraticBezierTo(geo.cx + halfW, base, geo.cx + halfW, base - corner)
+        quadraticTo(geo.cx + halfW, base, geo.cx + halfW, base - corner)
         lineTo(geo.cx + halfW, shoulderY + geo.jarH * 0.10f)
-        quadraticBezierTo(
+        quadraticTo(
             geo.cx + halfW, top + geo.jarH * 0.07f,
             geo.cx + neck, top + geo.jarH * 0.05f
         )
@@ -172,8 +172,18 @@ fun DrawScope.drawMomentJar(
     )
     val coasterW = geo.jarW * 1.18f
     val coasterH = geo.jarH * 0.075f
+    // Coaster edge thickness, then the woven top.
     drawOval(
-        Color(0xFFB98A5E),
+        Color(0xFF7A5638),
+        topLeft = Offset(geo.cx - coasterW / 2f, geo.baseY - coasterH * 0.28f + coasterH * 0.30f),
+        size = Size(coasterW, coasterH)
+    )
+    drawOval(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFFD3A878), Color(0xFFB98A5E), Color(0xFF9A6F47)),
+            center = Offset(geo.cx, geo.baseY - coasterH * 0.28f + coasterH * 0.5f),
+            radius = coasterW * 0.55f
+        ),
         topLeft = Offset(geo.cx - coasterW / 2f, geo.baseY - coasterH * 0.28f),
         size = Size(coasterW, coasterH)
     )
@@ -181,7 +191,7 @@ fun DrawScope.drawMomentJar(
         val rw = coasterW * (1f - ring * 0.16f)
         val rh = coasterH * (1f - ring * 0.16f)
         drawOval(
-            Color(0xFF8A5A3B).copy(alpha = 0.55f),
+            Color(0xFF8A5A3B).copy(alpha = 0.38f),
             topLeft = Offset(geo.cx - rw / 2f, geo.baseY - coasterH * 0.28f + (coasterH - rh) / 2f),
             size = Size(rw, rh),
             style = Stroke(2.5f)
@@ -190,18 +200,53 @@ fun DrawScope.drawMomentJar(
 
     val body = jarBodyPath(geo)
 
-    // Back glass tint.
+    // Back glass tint: edges carry the tint, centre stays clear so the
+    // slips read through it (refraction illusion).
     drawPath(
         body,
-        Brush.verticalGradient(
+        Brush.horizontalGradient(
             listOf(
-                Color.White.copy(alpha = 0.20f),
-                Color(0xFFEAF2F0).copy(alpha = 0.10f),
-                Color.White.copy(alpha = 0.16f)
+                Color(0xFFDCE8E2).copy(alpha = 0.42f),
+                Color.White.copy(alpha = 0.10f),
+                Color.White.copy(alpha = 0.05f),
+                Color.White.copy(alpha = 0.10f),
+                Color(0xFFDCE8E2).copy(alpha = 0.42f)
             ),
-            startY = geo.mouthY, endY = geo.baseY
+            startX = geo.cx - geo.jarW / 2f, endX = geo.cx + geo.jarW / 2f
         )
     )
+    clipPath(body) {
+        // Inner wall shadows just inside each edge.
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(Color(0xFF5A6E66).copy(alpha = 0.20f), Color.Transparent),
+                startX = geo.cx - geo.jarW / 2f,
+                endX = geo.cx - geo.jarW * 0.30f
+            ),
+            topLeft = Offset(geo.cx - geo.jarW / 2f, geo.mouthY),
+            size = Size(geo.jarW * 0.20f, geo.jarH)
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(Color.Transparent, Color(0xFF5A6E66).copy(alpha = 0.20f)),
+                startX = geo.cx + geo.jarW * 0.30f,
+                endX = geo.cx + geo.jarW / 2f
+            ),
+            topLeft = Offset(geo.cx + geo.jarW * 0.30f, geo.mouthY),
+            size = Size(geo.jarW * 0.20f, geo.jarH)
+        )
+        // Faint vertical refraction bands.
+        drawRect(
+            Color.White.copy(alpha = 0.10f),
+            topLeft = Offset(geo.cx - geo.jarW * 0.34f, geo.mouthY + geo.jarH * 0.14f),
+            size = Size(geo.jarW * 0.045f, geo.jarH * 0.78f)
+        )
+        drawRect(
+            Color.White.copy(alpha = 0.07f),
+            topLeft = Offset(geo.cx + geo.jarW * 0.30f, geo.mouthY + geo.jarH * 0.18f),
+            size = Size(geo.jarW * 0.035f, geo.jarH * 0.70f)
+        )
+    }
 
     // Paper slips, clipped inside the glass.
     val placements = slipPlacements(notes, geo)
@@ -227,10 +272,11 @@ fun DrawScope.drawMomentJar(
                 width = slip.width * if (isReplay) 1.18f else 1f,
                 height = slip.height * if (isReplay) 1.18f else 1f,
                 rotation = slip.rotation + stir * 14f,
-                color = if (sealed) Color(0xFFF3EAD2)
+                color = if (sealed) sealedSlipColor(slip.note.id)
                 else paperColor(slip.note.momentKind, slip.note.paperIndex),
                 alpha = if (dimmed) 0.32f else 1f,
-                glow = isReplay || (highlightKind != null && !dimmed)
+                glow = isReplay || (highlightKind != null && !dimmed),
+                inkAlpha = if (sealed) 0.35f else 1f
             )
         }
 
@@ -254,14 +300,30 @@ fun DrawScope.drawMomentJar(
             )
         }
 
-        // Thick glass base.
+        // Thick glass base: tinted band with a bright top edge (punt line).
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.38f)),
-                startY = geo.baseY - geo.jarH * 0.075f, endY = geo.baseY
+                listOf(
+                    Color(0xFFCFE0D8).copy(alpha = 0.18f),
+                    Color(0xFFB9CFC4).copy(alpha = 0.45f),
+                    Color.White.copy(alpha = 0.30f)
+                ),
+                startY = geo.baseY - geo.jarH * 0.085f, endY = geo.baseY
             ),
-            topLeft = Offset(geo.cx - geo.jarW / 2f, geo.baseY - geo.jarH * 0.075f),
-            size = Size(geo.jarW, geo.jarH * 0.075f)
+            topLeft = Offset(geo.cx - geo.jarW / 2f, geo.baseY - geo.jarH * 0.085f),
+            size = Size(geo.jarW, geo.jarH * 0.085f)
+        )
+        drawLine(
+            Color.White.copy(alpha = 0.65f),
+            Offset(geo.cx - geo.jarW * 0.46f, geo.baseY - geo.jarH * 0.085f),
+            Offset(geo.cx + geo.jarW * 0.46f, geo.baseY - geo.jarH * 0.085f),
+            strokeWidth = 3f, cap = StrokeCap.Round
+        )
+        drawLine(
+            Color(0xFF7A8C82).copy(alpha = 0.35f),
+            Offset(geo.cx - geo.jarW * 0.46f, geo.baseY - geo.jarH * 0.018f),
+            Offset(geo.cx + geo.jarW * 0.46f, geo.baseY - geo.jarH * 0.018f),
+            strokeWidth = 2.5f, cap = StrokeCap.Round
         )
     }
 
@@ -269,34 +331,60 @@ fun DrawScope.drawMomentJar(
     val glassAlpha = 1f - breakProgress * 0.55f
     drawPath(
         body,
-        Color(0xFF7A6A55).copy(alpha = 0.55f * glassAlpha),
-        style = Stroke(3f)
+        Color(0xFF6E5B47).copy(alpha = 0.68f * glassAlpha),
+        style = Stroke(3.5f)
+    )
+    drawPath(
+        body,
+        Color.White.copy(alpha = 0.30f * glassAlpha),
+        style = Stroke(1.4f)
     )
     val spec = Path().apply {
         moveTo(geo.cx - geo.jarW * 0.40f, geo.mouthY + geo.jarH * 0.24f)
-        quadraticBezierTo(
+        quadraticTo(
             geo.cx - geo.jarW * 0.45f, geo.mouthY + geo.jarH * 0.55f,
             geo.cx - geo.jarW * 0.39f, geo.baseY - geo.jarH * 0.10f
         )
     }
     drawPath(
-        spec, Color.White.copy(alpha = 0.75f * glassAlpha),
-        style = Stroke(geo.jarW * 0.028f, cap = StrokeCap.Round)
+        spec, Color.White.copy(alpha = 0.28f * glassAlpha),
+        style = Stroke(geo.jarW * 0.055f, cap = StrokeCap.Round)
+    )
+    drawPath(
+        spec, Color.White.copy(alpha = 0.88f * glassAlpha),
+        style = Stroke(geo.jarW * 0.024f, cap = StrokeCap.Round)
     )
     val spec2 = Path().apply {
         moveTo(geo.cx + geo.jarW * 0.41f, geo.mouthY + geo.jarH * 0.30f)
-        quadraticBezierTo(
+        quadraticTo(
             geo.cx + geo.jarW * 0.45f, geo.mouthY + geo.jarH * 0.55f,
             geo.cx + geo.jarW * 0.40f, geo.baseY - geo.jarH * 0.16f
         )
     }
     drawPath(
-        spec2, Color.White.copy(alpha = 0.40f * glassAlpha),
-        style = Stroke(geo.jarW * 0.016f, cap = StrokeCap.Round)
+        spec2, Color.White.copy(alpha = 0.20f * glassAlpha),
+        style = Stroke(geo.jarW * 0.038f, cap = StrokeCap.Round)
+    )
+    drawPath(
+        spec2, Color.White.copy(alpha = 0.55f * glassAlpha),
+        style = Stroke(geo.jarW * 0.015f, cap = StrokeCap.Round)
+    )
+    // Neck highlights either side of the twine.
+    drawLine(
+        Color.White.copy(alpha = 0.70f * glassAlpha),
+        Offset(geo.cx - geo.neckHalfW * 0.92f, geo.mouthY + geo.jarH * 0.015f),
+        Offset(geo.cx - geo.neckHalfW * 0.98f, geo.mouthY + geo.jarH * 0.085f),
+        strokeWidth = geo.jarW * 0.014f, cap = StrokeCap.Round
+    )
+    drawLine(
+        Color.White.copy(alpha = 0.45f * glassAlpha),
+        Offset(geo.cx + geo.neckHalfW * 0.94f, geo.mouthY + geo.jarH * 0.015f),
+        Offset(geo.cx + geo.neckHalfW * 1.0f, geo.mouthY + geo.jarH * 0.080f),
+        strokeWidth = geo.jarW * 0.010f, cap = StrokeCap.Round
     )
     // Shoulder sheen.
     drawArc(
-        Color.White.copy(alpha = 0.5f * glassAlpha),
+        Color.White.copy(alpha = 0.65f * glassAlpha),
         startAngle = 195f, sweepAngle = 70f, useCenter = false,
         topLeft = Offset(geo.cx - geo.jarW * 0.46f, geo.mouthY + geo.jarH * 0.02f),
         size = Size(geo.jarW * 0.92f, geo.jarH * 0.30f),
@@ -346,17 +434,34 @@ fun DrawScope.drawMomentJar(
         }
     }
 
-    // Mouth rim.
-    drawOval(
-        Color.White.copy(alpha = 0.35f * glassAlpha),
-        topLeft = Offset(geo.cx - geo.neckHalfW, geo.mouthY - geo.jarH * 0.018f),
-        size = Size(geo.neckHalfW * 2f, geo.jarH * 0.036f)
+    // Rolled mouth rim: tinted band with a bright top lip.
+    drawRoundRect(
+        brush = Brush.horizontalGradient(
+            listOf(
+                Color(0xFFB9CFC4).copy(alpha = 0.55f * glassAlpha),
+                Color.White.copy(alpha = 0.45f * glassAlpha),
+                Color(0xFFB9CFC4).copy(alpha = 0.55f * glassAlpha)
+            ),
+            startX = geo.cx - geo.neckHalfW * 1.06f,
+            endX = geo.cx + geo.neckHalfW * 1.06f
+        ),
+        topLeft = Offset(geo.cx - geo.neckHalfW * 1.06f, geo.mouthY - geo.jarH * 0.012f),
+        size = Size(geo.neckHalfW * 2.12f, geo.jarH * 0.034f),
+        cornerRadius = CornerRadius(geo.jarH * 0.017f, geo.jarH * 0.017f)
     )
-    drawOval(
-        Color(0xFF7A6A55).copy(alpha = 0.5f * glassAlpha),
-        topLeft = Offset(geo.cx - geo.neckHalfW, geo.mouthY - geo.jarH * 0.018f),
-        size = Size(geo.neckHalfW * 2f, geo.jarH * 0.036f),
-        style = Stroke(2.5f)
+    drawRoundRect(
+        Color(0xFF6E5B47).copy(alpha = 0.55f * glassAlpha),
+        topLeft = Offset(geo.cx - geo.neckHalfW * 1.06f, geo.mouthY - geo.jarH * 0.012f),
+        size = Size(geo.neckHalfW * 2.12f, geo.jarH * 0.034f),
+        cornerRadius = CornerRadius(geo.jarH * 0.017f, geo.jarH * 0.017f),
+        style = Stroke(2.2f)
+    )
+    drawArc(
+        Color.White.copy(alpha = 0.85f * glassAlpha),
+        startAngle = 180f, sweepAngle = 180f, useCenter = false,
+        topLeft = Offset(geo.cx - geo.neckHalfW * 1.02f, geo.mouthY - geo.jarH * 0.020f),
+        size = Size(geo.neckHalfW * 2.04f, geo.jarH * 0.034f),
+        style = Stroke(2.6f, cap = StrokeCap.Round)
     )
 
     drawTwineAndTag(geo, notes, tiltY, breakProgress)
@@ -370,7 +475,8 @@ private fun DrawScope.drawSlip(
     rotation: Float,
     color: Color,
     alpha: Float,
-    glow: Boolean
+    glow: Boolean,
+    inkAlpha: Float = 1f
 ) {
     withTransform({ rotate(rotation, center) }) {
         if (glow) {
@@ -381,15 +487,38 @@ private fun DrawScope.drawSlip(
                 cornerRadius = CornerRadius(8f, 8f)
             )
         }
-        // Soft shadow, paper body, folded corner, crease + ink lines.
+        // Layered soft shadow, paper body, folded corner, crease + ink.
         drawRoundRect(
-            Color.Black.copy(alpha = 0.16f * alpha),
-            topLeft = Offset(center.x - width / 2f + 3f, center.y - height / 2f + 5f),
+            Color.Black.copy(alpha = 0.10f * alpha),
+            topLeft = Offset(center.x - width / 2f + 5f, center.y - height / 2f + 9f),
+            size = Size(width, height),
+            cornerRadius = CornerRadius(7f, 7f)
+        )
+        drawRoundRect(
+            Color.Black.copy(alpha = 0.18f * alpha),
+            topLeft = Offset(center.x - width / 2f + 2.5f, center.y - height / 2f + 4.5f),
             size = Size(width, height),
             cornerRadius = CornerRadius(6f, 6f)
         )
         drawRoundRect(
-            color.copy(alpha = alpha),
+            brush = Brush.verticalGradient(
+                listOf(
+                    Color(
+                        red = minOf(1f, color.red * 1.04f + 0.02f),
+                        green = minOf(1f, color.green * 1.04f + 0.02f),
+                        blue = minOf(1f, color.blue * 1.04f + 0.02f),
+                        alpha = alpha
+                    ),
+                    color.copy(alpha = alpha),
+                    Color(
+                        red = color.red * 0.94f,
+                        green = color.green * 0.94f,
+                        blue = color.blue * 0.94f,
+                        alpha = alpha
+                    )
+                ),
+                startY = center.y - height / 2f, endY = center.y + height / 2f
+            ),
             topLeft = Offset(center.x - width / 2f, center.y - height / 2f),
             size = Size(width, height),
             cornerRadius = CornerRadius(6f, 6f)
@@ -418,7 +547,7 @@ private fun DrawScope.drawSlip(
         for (line in 0..1) {
             val ly = center.y - height * 0.14f + line * height * 0.30f
             drawLine(
-                Color(0xFF6B4F3A).copy(alpha = 0.35f * alpha),
+                Color(0xFF6B4F3A).copy(alpha = 0.35f * alpha * inkAlpha),
                 Offset(center.x - width * 0.34f, ly),
                 Offset(center.x + width * (0.10f + line * 0.14f), ly),
                 strokeWidth = 2.4f, cap = StrokeCap.Round
@@ -427,20 +556,54 @@ private fun DrawScope.drawSlip(
     }
 }
 
+/** Muted pastel for sealed slips: alive in the jar, reveals nothing. */
+private fun sealedSlipColor(noteId: Long): Color {
+    val palette = listOf(
+        Color(0xFFF3DFAC), // muted butter
+        Color(0xFFF0D3B8), // muted peach
+        Color(0xFFD8E2C4), // muted sage
+        Color(0xFFDCD2EE), // muted lavender
+        Color(0xFFF0D3DC), // muted rose
+        Color(0xFFCFDEEC)  // muted blue
+    )
+    return palette[(hashOf(noteId, 31) * palette.size).toInt()
+        .coerceIn(0, palette.lastIndex)]
+}
+
 private fun DrawScope.drawCork(geo: JarGeometry, lift: Float, breakProgress: Float) {
     if (breakProgress > 0.4f) return
     val liftX = lift * geo.jarW * 0.42f
     val liftY = -lift * geo.jarH * 0.16f
     val cx = geo.cx + liftX
     val corkW = geo.neckHalfW * 2.06f
-    val corkH = geo.jarH * 0.13f
+    val corkH = geo.jarH * 0.155f
     val topY = geo.mouthY - corkH * 0.72f + liftY
     withTransform({ rotate(lift * 18f, Offset(cx, topY + corkH / 2f)) }) {
+        // Shadow the cork casts on the neck.
+        drawOval(
+            Color.Black.copy(alpha = 0.18f),
+            topLeft = Offset(cx - corkW * 0.46f, topY + corkH * 0.92f),
+            size = Size(corkW * 0.92f, corkH * 0.22f)
+        )
         val cork = Path().apply {
-            moveTo(cx - corkW * 0.44f, topY + corkH)
-            lineTo(cx - corkW * 0.50f, topY + corkH * 0.34f)
-            quadraticBezierTo(cx, topY - corkH * 0.30f, cx + corkW * 0.50f, topY + corkH * 0.34f)
-            lineTo(cx + corkW * 0.44f, topY + corkH)
+            moveTo(cx - corkW * 0.43f, topY + corkH)
+            quadraticTo(
+                cx - corkW * 0.52f, topY + corkH * 0.62f,
+                cx - corkW * 0.50f, topY + corkH * 0.34f
+            )
+            quadraticTo(
+                cx - corkW * 0.34f, topY - corkH * 0.22f,
+                cx, topY - corkH * 0.26f
+            )
+            quadraticTo(
+                cx + corkW * 0.34f, topY - corkH * 0.22f,
+                cx + corkW * 0.50f, topY + corkH * 0.34f
+            )
+            quadraticTo(
+                cx + corkW * 0.52f, topY + corkH * 0.62f,
+                cx + corkW * 0.43f, topY + corkH
+            )
+            quadraticTo(cx, topY + corkH * 1.07f, cx - corkW * 0.43f, topY + corkH)
             close()
         }
         drawPath(
@@ -453,23 +616,40 @@ private fun DrawScope.drawCork(geo: JarGeometry, lift: Float, breakProgress: Flo
                 startX = cx - corkW / 2f, endX = cx + corkW / 2f
             )
         )
-        drawPath(cork, Color(0xFF7A5638).copy(alpha = 0.6f), style = Stroke(2.5f))
-        // Speckles.
-        for (i in 0..42) {
+        // Vertical shading so the dome reads round, not flat.
+        drawPath(
+            cork,
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.22f),
+                    Color.Transparent,
+                    Color(0xFF6E4A2C).copy(alpha = 0.28f)
+                ),
+                startY = topY - corkH * 0.26f, endY = topY + corkH
+            )
+        )
+        drawPath(cork, Color(0xFF7A5638).copy(alpha = 0.55f), style = Stroke(2.5f))
+        // Speckles: dark pores + pale flecks.
+        for (i in 0..64) {
             val sx = cx + (hashOf(i.toLong(), 21) - 0.5f) * corkW * 0.86f
             val sy = topY + corkH * (0.08f + hashOf(i.toLong(), 22) * 0.84f)
+            val pale = hashOf(i.toLong(), 25) > 0.72f
             drawCircle(
-                Color(0xFF8A5F3C).copy(alpha = 0.35f + hashOf(i.toLong(), 23) * 0.3f),
-                1.6f + hashOf(i.toLong(), 24) * 2.6f, Offset(sx, sy)
+                if (pale) {
+                    Color(0xFFF0D9B0).copy(alpha = 0.5f)
+                } else {
+                    Color(0xFF8A5F3C).copy(alpha = 0.35f + hashOf(i.toLong(), 23) * 0.3f)
+                },
+                1.4f + hashOf(i.toLong(), 24) * 2.8f, Offset(sx, sy)
             )
         }
         // Domed top highlight.
         drawArc(
-            Color.White.copy(alpha = 0.35f),
-            startAngle = 200f, sweepAngle = 110f, useCenter = false,
-            topLeft = Offset(cx - corkW * 0.42f, topY - corkH * 0.18f),
-            size = Size(corkW * 0.84f, corkH * 0.85f),
-            style = Stroke(4f, cap = StrokeCap.Round)
+            Color.White.copy(alpha = 0.45f),
+            startAngle = 205f, sweepAngle = 105f, useCenter = false,
+            topLeft = Offset(cx - corkW * 0.40f, topY - corkH * 0.20f),
+            size = Size(corkW * 0.80f, corkH * 0.80f),
+            style = Stroke(4.5f, cap = StrokeCap.Round)
         )
     }
 }
@@ -484,6 +664,16 @@ private fun DrawScope.drawTwineAndTag(
     val neckY = geo.mouthY + geo.jarH * 0.055f
     val twine = Color(0xFFA67C52)
     for (i in 0..1) {
+        drawArc(
+            Color.Black.copy(alpha = 0.16f),
+            startAngle = 8f, sweepAngle = 164f, useCenter = false,
+            topLeft = Offset(
+                geo.cx - geo.neckHalfW * 1.04f,
+                neckY - geo.jarH * 0.024f + i * geo.jarH * 0.020f
+            ),
+            size = Size(geo.neckHalfW * 2.08f, geo.jarH * 0.056f),
+            style = Stroke(3.2f)
+        )
         drawArc(
             twine,
             startAngle = 8f, sweepAngle = 164f, useCenter = false,
@@ -526,9 +716,19 @@ private fun DrawScope.drawTwineAndTag(
             size = Size(tagW, tagH), cornerRadius = CornerRadius(8f, 8f)
         )
         drawRoundRect(
-            Color(0xFFFBF3DF),
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFFFFF9EA), Color(0xFFF5E7C9)),
+                startY = tagC.y - tagH / 2f, endY = tagC.y + tagH / 2f
+            ),
             topLeft = Offset(tagC.x - tagW / 2f, tagC.y - tagH / 2f),
             size = Size(tagW, tagH), cornerRadius = CornerRadius(8f, 8f)
+        )
+        // Stitched inner border.
+        drawRoundRect(
+            Color(0xFFB08D5F).copy(alpha = 0.45f),
+            topLeft = Offset(tagC.x - tagW / 2f + 4f, tagC.y - tagH / 2f + 4f),
+            size = Size(tagW - 8f, tagH - 8f), cornerRadius = CornerRadius(6f, 6f),
+            style = Stroke(1.4f)
         )
         drawRoundRect(
             Color(0xFFB08D5F).copy(alpha = 0.7f),

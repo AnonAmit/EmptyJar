@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -230,9 +231,13 @@ fun JarHomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .shadow(10.dp, RoundedCornerShape(24.dp))
+                    .shadow(12.dp, RoundedCornerShape(24.dp))
                     .clip(RoundedCornerShape(24.dp))
-                    .background(MomentColors.FrostedCream.copy(alpha = 0.88f))
+                    .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
+                    .border(
+                        1.dp, MomentColors.Hairline.copy(alpha = 0.8f),
+                        RoundedCornerShape(24.dp)
+                    )
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -368,6 +373,8 @@ fun JarHomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // (SpaceBetween + tighter pill padding keeps both groups
+                // unclipped with a clear gap on tall narrow phones.)
                 SegmentedPills(
                     options = JarRoom.entries.map { it.label },
                     selectedIndex = room.ordinal,
@@ -394,7 +401,7 @@ fun JarHomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(MomentColors.FrostedCream.copy(alpha = 0.85f))
+                        .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
@@ -465,7 +472,7 @@ fun JarHomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(MomentColors.FrostedCream.copy(alpha = 0.85f))
+                            .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
                             .clickable(role = Role.Button, onClick = onOpenSettings)
                             .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
@@ -561,7 +568,7 @@ private fun CounterPill(
             .clip(RoundedCornerShape(999.dp))
             .background(
                 if (selected) kind.accent().copy(alpha = 0.55f)
-                else MomentColors.Cream.copy(alpha = 0.8f)
+                else MomentColors.Cream.copy(alpha = 0.92f)
             )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp)
@@ -591,7 +598,11 @@ private fun SegmentedPills(
         modifier = Modifier
             .shadow(6.dp, RoundedCornerShape(999.dp))
             .clip(RoundedCornerShape(999.dp))
-            .background(MomentColors.FrostedCream.copy(alpha = 0.88f))
+            .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
+            .border(
+                1.dp, MomentColors.Hairline.copy(alpha = 0.8f),
+                RoundedCornerShape(999.dp)
+            )
             .padding(4.dp)
     ) {
         options.forEachIndexed { index, label ->
@@ -603,7 +614,7 @@ private fun SegmentedPills(
                         if (selected) MomentColors.Chocolate else Color.Transparent
                     )
                     .clickable(role = Role.Button) { onSelect(index) }
-                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
