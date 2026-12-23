@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.ui.glass.FoldedPaperCard
 import com.anonamit.emptyjar.ui.glass.PaperCard
 import com.anonamit.emptyjar.ui.glass.paperInkColor
@@ -88,13 +89,12 @@ fun NoteCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (!note.mood.isNullOrBlank()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = note.mood,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "· ${note.momentKind.label}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Spacer(Modifier.height(6.dp))
             Text(
