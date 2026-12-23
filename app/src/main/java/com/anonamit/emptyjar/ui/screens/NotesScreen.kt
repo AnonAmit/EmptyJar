@@ -61,7 +61,7 @@ import com.anonamit.emptyjar.domain.paperIndex
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.moment.HandwrittenStyle
-import com.anonamit.emptyjar.ui.moment.MomentColors
+import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.SerifDisplay
 import com.anonamit.emptyjar.ui.moment.SerifHeading
 import com.anonamit.emptyjar.ui.moment.TinyCaps
@@ -146,12 +146,12 @@ fun NotesScreen(
             Text(
                 "Day Ledger",
                 style = SerifDisplay.copy(fontSize = 34.sp),
-                color = MomentColors.Chocolate
+                color = LocalUiPalette.current.ink
             )
             Text(
                 "${notes.size} " + if (notes.size == 1) "moment folded in" else "moments folded in",
                 style = SerifHeading.copy(fontSize = 14.sp),
-                color = MomentColors.SoftBrown
+                color = LocalUiPalette.current.muted
             )
 
             Spacer(Modifier.height(16.dp))
@@ -164,13 +164,13 @@ fun NotesScreen(
                     .alpha(if (sealed) 0.55f else 1f)
                     .shadow(4.dp, RoundedCornerShape(999.dp))
                     .clip(RoundedCornerShape(999.dp))
-                    .background(MomentColors.FrostedCream.copy(alpha = 0.92f))
+                    .background(LocalUiPalette.current.surface.copy(alpha = 0.92f))
                     .padding(start = 16.dp, end = 6.dp)
             ) {
                 Icon(
                     Icons.Filled.Search,
                     contentDescription = null,
-                    tint = MomentColors.SoftBrown,
+                    tint = LocalUiPalette.current.muted,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -182,9 +182,9 @@ fun NotesScreen(
                         enabled = !sealed,
                         textStyle = SerifHeading.copy(
                             fontSize = 16.sp,
-                            color = MomentColors.Chocolate
+                            color = LocalUiPalette.current.ink
                         ),
-                        cursorBrush = SolidColor(MomentColors.Chocolate),
+                        cursorBrush = SolidColor(LocalUiPalette.current.ink),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -195,7 +195,7 @@ fun NotesScreen(
                                     Text(
                                         "Search moments…",
                                         style = SerifHeading.copy(fontSize = 16.sp),
-                                        color = MomentColors.SoftBrown.copy(alpha = 0.8f)
+                                        color = LocalUiPalette.current.muted.copy(alpha = 0.8f)
                                     )
                                 }
                                 inner()
@@ -208,7 +208,7 @@ fun NotesScreen(
                         Icon(
                             Icons.Filled.Close,
                             contentDescription = "Clear search",
-                            tint = MomentColors.SoftBrown
+                            tint = LocalUiPalette.current.muted
                         )
                     }
                 }
@@ -230,8 +230,8 @@ fun NotesScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(
-                                if (selected) MomentColors.Chocolate
-                                else MomentColors.FrostedCream.copy(alpha = 0.9f)
+                                if (selected) LocalUiPalette.current.primary
+                                else LocalUiPalette.current.surface.copy(alpha = 0.9f)
                             )
                             .clickable(role = Role.Button) { filter = entry }
                             .padding(horizontal = 16.dp, vertical = 9.dp)
@@ -249,9 +249,9 @@ fun NotesScreen(
                             entry.label,
                             style = SerifHeading.copy(fontSize = 14.sp),
                             color = if (selected) {
-                                MomentColors.Parchment
+                                LocalUiPalette.current.onPrimary
                             } else {
-                                MomentColors.Cocoa
+                                LocalUiPalette.current.secondary
                             }
                         )
                     }
@@ -264,14 +264,14 @@ fun NotesScreen(
                     Icon(
                         Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = MomentColors.SoftBrown,
+                        tint = LocalUiPalette.current.muted,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(7.dp))
                     Text(
                         "Your jar is sealed. Slips unfold when you break it.",
                         style = SerifHeading.copy(fontSize = 13.sp),
-                        color = MomentColors.SoftBrown
+                        color = LocalUiPalette.current.muted
                     )
                 }
             }
@@ -293,19 +293,19 @@ fun NotesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MomentColors.Cream.copy(alpha = 0.92f))
+                                    .background(LocalUiPalette.current.background.copy(alpha = 0.92f))
                                     .padding(top = 12.dp, bottom = 6.dp)
                             ) {
                                 Text(
                                     day,
                                     style = SerifHeading.copy(fontSize = 19.sp),
-                                    color = MomentColors.Chocolate,
+                                    color = LocalUiPalette.current.ink,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     "${dayNotes.size}",
                                     style = TinyCaps,
-                                    color = MomentColors.SoftBrown
+                                    color = LocalUiPalette.current.muted
                                 )
                             }
                         }
@@ -359,8 +359,8 @@ private fun LedgerCard(
             .shadow(6.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .background(
-                if (sealed) Color(0xFFF3EAD2)
-                else paperColor(kind, note.paperIndex)
+                paperColor(kind, note.paperIndex)
+                    .let { if (sealed) it.copy(alpha = 0.82f) else it }
             )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(18.dp)
@@ -389,14 +389,14 @@ private fun LedgerCard(
                     Icon(
                         Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = MomentColors.Cocoa,
+                        tint = LocalUiPalette.current.secondary,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         "SEALED",
                         style = TinyCaps,
-                        color = MomentColors.Cocoa
+                        color = LocalUiPalette.current.secondary
                     )
                 } else {
                     Box(
@@ -409,21 +409,21 @@ private fun LedgerCard(
                     Text(
                         kind.label.uppercase(),
                         style = TinyCaps,
-                        color = MomentColors.Cocoa
+                        color = LocalUiPalette.current.secondary
                     )
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "${formatMomentTime(note.createdAt)} · ${dayPartLabel(note.createdAt)}",
                     style = SerifHeading.copy(fontSize = 12.sp),
-                    color = MomentColors.SoftBrown
+                    color = LocalUiPalette.current.muted
                 )
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 if (sealed) "Folded away until break day." else note.text,
                 style = HandwrittenStyle.copy(fontSize = 20.sp, lineHeight = 27.sp),
-                color = MomentColors.Chocolate,
+                color = LocalUiPalette.current.ink,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -443,13 +443,13 @@ private fun EmptyLedger(searching: Boolean) {
             modifier = Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(MomentColors.FrostedCream.copy(alpha = 0.9f)),
+                .background(LocalUiPalette.current.surface.copy(alpha = 0.9f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (searching) Icons.Filled.Search else Icons.Filled.StickyNote2,
                 contentDescription = null,
-                tint = MomentColors.SoftBrown,
+                tint = LocalUiPalette.current.muted,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -457,7 +457,7 @@ private fun EmptyLedger(searching: Boolean) {
         Text(
             if (searching) "No moments match" else "Nothing in the jar yet",
             style = SerifHeading,
-            color = MomentColors.Chocolate,
+            color = LocalUiPalette.current.ink,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
@@ -468,7 +468,7 @@ private fun EmptyLedger(searching: Boolean) {
                 "Fold your first moment in from the jar."
             },
             style = SerifHeading.copy(fontSize = 14.sp),
-            color = MomentColors.SoftBrown,
+            color = LocalUiPalette.current.muted,
             textAlign = TextAlign.Center
         )
     }

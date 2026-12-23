@@ -165,17 +165,28 @@ fun JarExperience(
             dropPaper = note?.paperIndex ?: 0
             ritualJob?.cancel()
             ritualJob = scope.launch {
+                // Fold-in ritual: cork lifts aside while the slip is
+                // already flying in from above the jar, drops through
+                // the mouth, settles on the pile, then the cork
+                // reseats. The note itself was saved before this runs;
+                // the whole sequence is visual and never blocks data.
                 feedback.onLidToggle(true)
-                corkLift.animateTo(
-                    1f,
-                    spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
-                )
                 dropping = true
                 dropProgress.snapTo(0f)
+                launch {
+                    corkLift.animateTo(
+                        1f,
+                        spring(
+                            dampingRatio = 0.62f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                }
+                if (!reducedMotion) delay(160)
                 feedback.onSlipDrop()
                 dropProgress.animateTo(
                     1f,
-                    tween(durationMillis = if (reducedMotion) 150 else 950)
+                    tween(durationMillis = if (reducedMotion) 150 else 1150)
                 )
                 dropping = false
                 feedback.onSlipSettled()
@@ -183,7 +194,7 @@ fun JarExperience(
                 if (!reducedMotion) stirPile(0.45f)
                 corkLift.animateTo(
                     0f,
-                    spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)
+                    spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow)
                 )
                 feedback.onLidToggle(false)
             }

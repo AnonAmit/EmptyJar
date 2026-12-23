@@ -9,6 +9,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -17,16 +18,22 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
+import com.anonamit.emptyjar.ui.moment.JarThemeMode
+import com.anonamit.emptyjar.ui.moment.LocalUiPalette
+import com.anonamit.emptyjar.ui.moment.UiPalette
 
 /**
  * EmptyJar v4 theme: warm cream room, chocolate brown, serif display
  * for all UI type. The editorial serif lives in [MemoryTextStyle] and
  * is used only for the words of a memory.
  *
- * Appearance is user-selectable (System / Light / Dark) and persisted
- * in SettingsStore as `appearanceMode`; MainActivity resolves it to
- * [darkTheme] here. Status/navigation bar icon contrast follows the
- * resolved theme, not just the system setting.
+ * The UI theme is user-selectable in Settings (Tea Cream default,
+ * Night Library, Rainy Slate, Sakura Blush, Matcha) and persisted
+ * device-locally as `uiTheme`; MainActivity resolves it to
+ * [jarTheme] here. The Material scheme and [LocalUiPalette] both
+ * derive from that palette, and status/navigation bar icon contrast
+ * follows it. (The older System/Light/Dark appearanceMode value is
+ * kept in storage for compatibility but no longer drives chrome.)
  */
 
 private val LightColors = lightColorScheme(
@@ -217,26 +224,104 @@ object AppearanceMode {
     const val DARK = "DARK"
 }
 
+/** Material scheme derived from a UI-theme palette. */
+private fun schemeFor(palette: UiPalette) =
+    if (palette.dark) {
+        darkColorScheme(
+            primary = palette.primary,
+            onPrimary = palette.onPrimary,
+            primaryContainer = palette.butterSoft,
+            onPrimaryContainer = palette.ink,
+            secondary = palette.secondary,
+            onSecondary = palette.background,
+            secondaryContainer = palette.surface,
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.lavender,
+            onTertiary = palette.background,
+            tertiaryContainer = palette.lavenderSoft,
+            onTertiaryContainer = palette.ink,
+            error = ErrorDark,
+            onError = Color.White,
+            errorContainer = ErrorContainerDark,
+            onErrorContainer = ErrorDark,
+            background = palette.background,
+            onBackground = palette.ink,
+            surface = palette.parchment,
+            onSurface = palette.ink,
+            surfaceVariant = palette.surface,
+            onSurfaceVariant = palette.secondary,
+            surfaceContainerLowest = palette.background,
+            surfaceContainerLow = palette.parchment,
+            surfaceContainer = palette.surface,
+            surfaceContainerHigh = palette.surface,
+            surfaceContainerHighest = palette.hairline,
+            outline = palette.muted,
+            outlineVariant = palette.hairline,
+            scrim = Color(0xFF2A1D15),
+            inverseSurface = palette.ink,
+            inverseOnSurface = palette.background,
+            inversePrimary = palette.primary
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.primary,
+            onPrimary = palette.onPrimary,
+            primaryContainer = palette.butterSoft,
+            onPrimaryContainer = palette.ink,
+            secondary = palette.secondary,
+            onSecondary = Color.White,
+            secondaryContainer = palette.parchment,
+            onSecondaryContainer = palette.ink,
+            tertiary = palette.lavender,
+            onTertiary = Color.White,
+            tertiaryContainer = palette.lavenderSoft,
+            onTertiaryContainer = palette.ink,
+            error = ErrorLight,
+            onError = Color.White,
+            errorContainer = ErrorContainerLight,
+            onErrorContainer = ErrorLight,
+            background = palette.background,
+            onBackground = palette.ink,
+            surface = palette.surface,
+            onSurface = palette.ink,
+            surfaceVariant = palette.parchment,
+            onSurfaceVariant = palette.secondary,
+            surfaceContainerLowest = palette.surface,
+            surfaceContainerLow = palette.surface,
+            surfaceContainer = palette.parchment,
+            surfaceContainerHigh = palette.parchment,
+            surfaceContainerHighest = palette.hairline,
+            outline = palette.muted,
+            outlineVariant = palette.hairline,
+            scrim = Color(0xFF2A1D15),
+            inverseSurface = palette.ink,
+            inverseOnSurface = palette.background,
+            inversePrimary = palette.butter
+        )
+    }
+
 @Composable
 fun EmptyJarTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    jarTheme: JarThemeMode = JarThemeMode.TEA_CREAM,
     content: @Composable () -> Unit
 ) {
-    // Keep system-bar icons readable when the user forces light/dark
-    // against the system setting.
+    val palette = jarTheme.palette
+    // Keep system-bar icons readable against the chosen theme.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val controller = WindowInsetsControllerCompat(window, view)
-            controller.isAppearanceLightStatusBars = !darkTheme
-            controller.isAppearanceLightNavigationBars = !darkTheme
+            controller.isAppearanceLightStatusBars = !palette.dark
+            controller.isAppearanceLightNavigationBars = !palette.dark
         }
     }
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalUiPalette provides palette) {
+        MaterialTheme(
+            colorScheme = schemeFor(palette),
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }

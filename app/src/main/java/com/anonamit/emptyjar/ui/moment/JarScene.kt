@@ -272,33 +272,16 @@ fun DrawScope.drawMomentJar(
                 width = slip.width * if (isReplay) 1.18f else 1f,
                 height = slip.height * if (isReplay) 1.18f else 1f,
                 rotation = slip.rotation + stir * 14f,
-                color = if (sealed) sealedSlipColor(slip.note.id)
-                else paperColor(slip.note.momentKind, slip.note.paperIndex),
+                // Sealed slips keep their chosen paper colour, just
+                // muted: the colour was never the secret, the words are.
+                color = paperColor(slip.note.momentKind, slip.note.paperIndex)
+                    .let { if (sealed) it.copy(alpha = 0.82f) else it },
                 alpha = if (dimmed) 0.32f else 1f,
                 glow = isReplay || (highlightKind != null && !dimmed),
                 inkAlpha = if (sealed) 0.35f else 1f
             )
         }
 
-        // Falling slip during the add ritual.
-        if (dropProgress != null) {
-            val p = dropProgress.coerceIn(0f, 1f)
-            val eased = 1f - (1f - p) * (1f - p)
-            val pileY = geo.baseY - geo.jarH * 0.16f -
-                minOf(notes.size, 24) * geo.jarH * 0.006f
-            val y = geo.mouthY - geo.jarH * 0.20f +
-                (pileY - (geo.mouthY - geo.jarH * 0.20f)) * eased
-            val flutter = sin(p * PI.toFloat() * 4f) * geo.jarW * 0.10f * (1f - p)
-            drawSlip(
-                center = Offset(geo.cx + flutter, y),
-                width = geo.jarW * 0.34f,
-                height = geo.jarW * 0.20f,
-                rotation = sin(p * PI.toFloat() * 3f) * 24f * (1f - p),
-                color = paperColor(dropKind, dropPaper),
-                alpha = 1f,
-                glow = true
-            )
-        }
 
         // Thick glass base: tinted band with a bright top edge (punt line).
         drawRect(
@@ -324,6 +307,48 @@ fun DrawScope.drawMomentJar(
             Offset(geo.cx - geo.jarW * 0.46f, geo.baseY - geo.jarH * 0.018f),
             Offset(geo.cx + geo.jarW * 0.46f, geo.baseY - geo.jarH * 0.018f),
             strokeWidth = 2.5f, cap = StrokeCap.Round
+        )
+    }
+
+    // Falling slip during the add ritual: drawn unclipped so the
+    // whole flight is visible — it arcs in from above-right of the
+    // jar, flutters through the open mouth, then settles onto the
+    // pile with a small bounce. Front-glass speculars draw over it
+    // afterwards, so once inside it reads as behind the glass.
+    if (dropProgress != null) {
+        val p = dropProgress.coerceIn(0f, 1f)
+        val pileY = geo.baseY - geo.jarH * 0.16f -
+            minOf(notes.size, 24) * geo.jarH * 0.006f
+        val startY = geo.mouthY - geo.jarH * 0.58f
+        val startX = geo.cx + geo.jarW * 0.34f
+        // Fall eases in (gravity), then a settle bounce in the last 18%.
+        val fall = (p / 0.82f).coerceIn(0f, 1f)
+        val fallEased = fall * fall * (3f - 2f * fall)
+        val settle = ((p - 0.82f) / 0.18f).coerceIn(0f, 1f)
+        val bounce = if (settle > 0f) {
+            -sin(settle * PI.toFloat()) * geo.jarH * 0.022f * (1f - settle)
+        } else 0f
+        val flutter = sin(p * PI.toFloat() * 4f) * geo.jarW * 0.09f * (1f - p)
+        val x = startX + (geo.cx - startX) * fallEased + flutter
+        val y = startY + (pileY - startY) * fallEased + bounce
+        val scale = 1.28f - 0.28f * fallEased
+        // Soft shadow on the pile as it lands.
+        if (p > 0.55f) {
+            drawOval(
+                Color(0xFF3B2A20).copy(alpha = 0.16f * (p - 0.55f) / 0.45f),
+                topLeft = Offset(x - geo.jarW * 0.17f, pileY + geo.jarH * 0.045f),
+                size = Size(geo.jarW * 0.34f, geo.jarH * 0.035f)
+            )
+        }
+        drawSlip(
+            center = Offset(x, y),
+            width = geo.jarW * 0.36f * scale,
+            height = geo.jarW * 0.21f * scale,
+            rotation = (1f - fallEased) * -16f +
+                sin(p * PI.toFloat() * 3f) * 20f * (1f - p),
+            color = paperColor(dropKind, dropPaper),
+            alpha = 1f,
+            glow = true
         )
     }
 
@@ -554,20 +579,6 @@ private fun DrawScope.drawSlip(
             )
         }
     }
-}
-
-/** Muted pastel for sealed slips: alive in the jar, reveals nothing. */
-private fun sealedSlipColor(noteId: Long): Color {
-    val palette = listOf(
-        Color(0xFFF3DFAC), // muted butter
-        Color(0xFFF0D3B8), // muted peach
-        Color(0xFFD8E2C4), // muted sage
-        Color(0xFFDCD2EE), // muted lavender
-        Color(0xFFF0D3DC), // muted rose
-        Color(0xFFCFDEEC)  // muted blue
-    )
-    return palette[(hashOf(noteId, 31) * palette.size).toInt()
-        .coerceIn(0, palette.lastIndex)]
 }
 
 private fun DrawScope.drawCork(geo: JarGeometry, lift: Float, breakProgress: Float) {

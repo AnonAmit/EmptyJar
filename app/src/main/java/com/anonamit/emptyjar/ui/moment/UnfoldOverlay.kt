@@ -144,7 +144,7 @@ fun UnfoldOverlay(
                                 Text(
                                     kind.label.uppercase(),
                                     style = TinyCaps,
-                                    color = MomentColors.Cocoa
+                                    color = LocalUiPalette.current.secondary
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
@@ -153,13 +153,13 @@ fun UnfoldOverlay(
                                     "${formatMomentTime(note.createdAt)} · " +
                                     dayPartLabel(note.createdAt),
                                 style = SerifHeading.copy(fontSize = 15.sp),
-                                color = MomentColors.Cocoa
+                                color = LocalUiPalette.current.secondary
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(
                                 note.text,
                                 style = HandwrittenStyle.copy(fontSize = 24.sp, lineHeight = 34.sp),
-                                color = MomentColors.Chocolate
+                                color = LocalUiPalette.current.ink
                             )
                         }
                     }
@@ -173,7 +173,7 @@ fun UnfoldOverlay(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(MomentColors.FrostedCream.copy(alpha = 0.94f))
+                        .background(LocalUiPalette.current.surface.copy(alpha = 0.94f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     OverlayNavButton(
@@ -184,13 +184,13 @@ fun UnfoldOverlay(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Previous moment",
-                            tint = MomentColors.Chocolate
+                            tint = LocalUiPalette.current.ink
                         )
                     }
                     Text(
                         "${index + 1} of ${notes.size}",
                         style = SerifHeading.copy(fontSize = 15.sp),
-                        color = MomentColors.Chocolate,
+                        color = LocalUiPalette.current.ink,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.width(76.dp)
                     )
@@ -202,7 +202,7 @@ fun UnfoldOverlay(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = "Next moment",
-                            tint = MomentColors.Chocolate
+                            tint = LocalUiPalette.current.ink
                         )
                     }
                 }
@@ -261,9 +261,9 @@ fun PillButton(
             .clip(RoundedCornerShape(999.dp))
             .background(
                 when {
-                    !enabled -> MomentColors.SoftBrown.copy(alpha = 0.5f)
-                    filled -> MomentColors.Chocolate
-                    else -> MomentColors.FrostedCream.copy(alpha = 0.95f)
+                    !enabled -> LocalUiPalette.current.muted.copy(alpha = 0.5f)
+                    filled -> LocalUiPalette.current.primary
+                    else -> LocalUiPalette.current.surface.copy(alpha = 0.95f)
                 }
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -276,7 +276,7 @@ fun PillButton(
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             ),
-            color = if (filled) MomentColors.Parchment else MomentColors.Chocolate
+            color = if (filled) LocalUiPalette.current.onPrimary else LocalUiPalette.current.ink
         )
     }
 }

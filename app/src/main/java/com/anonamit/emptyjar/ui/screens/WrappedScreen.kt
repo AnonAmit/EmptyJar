@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -55,7 +56,7 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 /**
- * EmptyJar Wrapped (v3): a cinematic story of the year, told only with
+ * EmptyJar Wrapped: a warm story of the year, told only with
  * real data. Swipe or tap through full-screen scenes under story-style
  * progress segments; spring page transitions with a gentle parallax fade.
  *
@@ -63,9 +64,9 @@ import kotlin.math.abs
  * and the jar is unbroken, Wrapped shows counts and dates only — no note
  * text, no top words, no moods, on screen or on the share card.
  *
- * Self-contained against the v3 palette contract (see
- * ui/wrapped/CeremonyPalette.kt); no dependency on ui/glass or theme
- * tokens while those are rebuilt in parallel.
+ * Full-screen story in the Moment Jar room palette (see
+ * ui/wrapped/CeremonyPalette.kt): the bottom dock is hidden while
+ * Wrapped is open (MainActivity top-level routes) and returns on exit.
  */
 @Composable
 fun WrappedScreen(
@@ -141,8 +142,8 @@ fun WrappedScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(3.dp)
-                                .background(colors.hairline, RoundedCornerShape(2.dp))
+                                .height(4.dp)
+                                .background(colors.barTrack, RoundedCornerShape(2.dp))
                         ) {
                             Box(
                                 Modifier
@@ -235,15 +236,16 @@ fun WrappedScreen(
             }
 
             // Explicit navigation (accessibility + discoverability).
-            // Bottom padding clears the floating nav pill on this route.
+            // No dock on this route; just clear the navigation bar.
             if (scenes.size > 1) {
                 val page = pagerState.currentPage
                 val isLast = page >= scenes.lastIndex
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .navigationBarsPadding()
                         .padding(horizontal = 20.dp)
-                        .padding(bottom = 104.dp, top = 6.dp),
+                        .padding(bottom = 24.dp, top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (page > 0) {
@@ -280,7 +282,11 @@ fun WrappedScreen(
                     }
                 }
             } else {
-                Spacer(Modifier.height(104.dp))
+                Spacer(
+                    Modifier
+                        .navigationBarsPadding()
+                        .height(24.dp)
+                )
             }
         }
     }

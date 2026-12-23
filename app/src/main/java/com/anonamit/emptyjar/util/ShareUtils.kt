@@ -21,9 +21,9 @@ import java.util.Locale
 /**
  * Renders the Wrapped share card (1080×1350) and shares it.
  *
- * v3 card: fixed light neutral palette (#F5F5F7 ground, white card,
- * #1D1D1F ink, #6E6E73 secondary, restrained #007AFF accent) regardless
- * of device theme, so the shared image always looks like the product.
+ * Card: fixed Moment Jar palette (cream ground, frosted-cream card,
+ * dark chocolate ink, cocoa secondary, butter accent) regardless of
+ * device theme, so the shared image always looks like the product.
  * Editorial serif headline, system sans for stats, left-aligned grid,
  * real month bars. All text is measured/shrunk/wrapped before drawing —
  * nothing is clipped or garbled, and singular/plural is exact.
@@ -56,7 +56,7 @@ object ShareUtils {
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(
                 Intent.EXTRA_TEXT,
-                "My ${stats.year} in good moments — $slipLabel in my EmptyJar."
+                "My ${stats.year}, folded slip by slip — $slipLabel in my EmptyJar."
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -74,13 +74,13 @@ object ShareUtils {
 
     // -- Card rendering -------------------------------------------------------
 
-    private val ground = 0xFFF5F5F7.toInt()
-    private val cardWhite = 0xFFFFFFFF.toInt()
-    private val ink = 0xFF1D1D1F.toInt()
-    private val secondary = 0xFF6E6E73.toInt()
-    private val hairline = 0xFFE5E5EA.toInt()
-    private val accent = 0xFF007AFF.toInt()
-    private val barSoft = 0xFFD1D1D6.toInt()
+    private val ground = 0xFFF6EEDD.toInt()
+    private val cardWhite = 0xFFFFFBF0.toInt()
+    private val ink = 0xFF3B2A20.toInt()
+    private val secondary = 0xFF6B4F3A.toInt()
+    private val hairline = 0xFFE3D5BE.toInt()
+    private val accent = 0xFFF2C94C.toInt()
+    private val barSoft = 0xFFDDD3F5.toInt()
 
     private fun paint(
         size: Float,
@@ -164,7 +164,7 @@ object ShareUtils {
             fit(headline, "Your ${stats.year} in", contentWidth)
         )
         y += 96f
-        canvas.drawText("good moments.", left, y, fit(headline, "good moments.", contentWidth))
+        canvas.drawText("folded slip by slip.", left, y, fit(headline, "folded slip by slip.", contentWidth))
         y += 66f
 
         if (stats.totalNotes == 0) {
@@ -287,7 +287,7 @@ object ShareUtils {
             strokeWidth = 2f
         })
         canvas.drawText(
-            "One good moment a day. One jar a year.",
+            "One moment a day. One jar a year.",
             left, footerY,
             paint(36f, secondary)
         )

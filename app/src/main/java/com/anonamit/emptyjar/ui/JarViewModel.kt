@@ -157,6 +157,18 @@ class JarViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsStore.setRoomMode(mode) }
     }
 
+    fun setMusicEnabled(value: Boolean) {
+        viewModelScope.launch {
+            settingsStore.setMusicEnabled(value)
+            scheduleAutoSync()
+        }
+    }
+
+    /** UI theme (JarThemeMode name). Device-local: no Drive sync. */
+    fun setUiTheme(mode: String) {
+        viewModelScope.launch { settingsStore.setUiTheme(mode) }
+    }
+
     fun markJarHintsSeen() {
         viewModelScope.launch { settingsStore.setHasSeenJarHints(true) }
     }

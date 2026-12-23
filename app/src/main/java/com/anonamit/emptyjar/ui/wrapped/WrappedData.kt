@@ -2,6 +2,8 @@ package com.anonamit.emptyjar.ui.wrapped
 
 import com.anonamit.emptyjar.data.Note
 import com.anonamit.emptyjar.domain.JarStats
+import com.anonamit.emptyjar.domain.MomentKind
+import com.anonamit.emptyjar.domain.momentKind
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Month
@@ -31,6 +33,10 @@ data class MemoryHighlight(val label: String, val note: Note)
 data class WrappedModel(
     val year: Int,
     val totalNotes: Int,
+    /** Slips folded as Good (legacy notes read as Good, as on home). */
+    val goodCount: Int,
+    /** Slips folded as Tough. goodCount + toughCount == totalNotes. */
+    val toughCount: Int,
     val activeDays: Int,
     /** Days of [year] that have elapsed (full year once it is over). */
     val elapsedDays: Int,
@@ -151,8 +157,13 @@ object WrappedData {
         val moodCounts = if (sealed) emptyList() else stats.moodCounts
         val moodTagged = moodCounts.sumOf { it.second }
 
+        val goodCount = sorted.count { it.momentKind == MomentKind.GOOD }
+        val toughCount = sorted.size - goodCount
+
         val scenes = buildScenes(
             total = sorted.size,
+            goodCount = goodCount,
+            toughCount = toughCount,
             sealed = sealed,
             longestStreak = longest,
             currentStreak = stats.currentStreak,
@@ -163,6 +174,8 @@ object WrappedData {
         return WrappedModel(
             year = stats.year,
             totalNotes = sorted.size,
+            goodCount = goodCount,
+            toughCount = toughCount,
             activeDays = activeDays,
             elapsedDays = elapsedDays,
             activePercent = activePercent,
@@ -190,6 +203,8 @@ object WrappedData {
 
     private fun buildScenes(
         total: Int,
+        goodCount: Int,
+        toughCount: Int,
         sealed: Boolean,
         longestStreak: Int,
         currentStreak: Int,
@@ -212,8 +227,11 @@ object WrappedData {
             if (!sealed && topWords.firstOrNull()?.second?.let { it >= 2 } == true) {
                 add(WrappedScene.WORDS)
             }
-            // A distribution needs at least two tagged slips to mean anything.
-            if (!sealed && moodTagged >= 2) add(WrappedScene.MOOD)
+            // A distribution needs both kinds present (or two legacy
+            // mood-tagged slips) to mean anything.
+            if (!sealed && (moodTagged >= 2 || (goodCount > 0 && toughCount > 0))) {
+                add(WrappedScene.MOOD)
+            }
             add(if (sealed) WrappedScene.SEALED else WrappedScene.MEMORIES)
             add(WrappedScene.FINALE)
         }

@@ -49,7 +49,18 @@ data class JarSettings(
     /** True once the home jar gesture hints have been shown (v3, additive, device-local). */
     val hasSeenJarHints: Boolean = false,
     /** Chosen room backdrop: TEA, LIBRARY or RAINY (v4, device-local). */
-    val roomMode: String = "TEA"
+    val roomMode: String = "TEA",
+    /**
+     * Chosen UI theme name (v4.0.2, device-local): TEA_CREAM,
+     * NIGHT_LIBRARY, RAINY_SLATE, SAKURA_BLUSH or MATCHA.
+     */
+    val uiTheme: String = "TEA_CREAM",
+    /**
+     * Background music loop (v4.0.2). Plays only while the master
+     * [soundEnabled] toggle is also on, so the home speaker icon
+     * controls music and effects together.
+     */
+    val musicEnabled: Boolean = true
 ) {
     val breakDate: LocalDate
         get() = java.time.Instant.ofEpochMilli(breakDateMillis)
@@ -73,6 +84,8 @@ class SettingsStore(private val context: Context) {
         val APPEARANCE_MODE = stringPreferencesKey("appearance_mode")
         val HAS_SEEN_JAR_HINTS = booleanPreferencesKey("has_seen_jar_hints")
         val ROOM_MODE = stringPreferencesKey("room_mode")
+        val UI_THEME = stringPreferencesKey("ui_theme")
+        val MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
 
         // Drive sync metadata (not part of JarSettings itself).
         val DEVICE_ID = stringPreferencesKey("sync_device_id")
@@ -96,7 +109,9 @@ class SettingsStore(private val context: Context) {
             qualityMode = prefs[Keys.QUALITY_MODE] ?: "AUTO",
             appearanceMode = prefs[Keys.APPEARANCE_MODE] ?: "SYSTEM",
             hasSeenJarHints = prefs[Keys.HAS_SEEN_JAR_HINTS] ?: false,
-            roomMode = prefs[Keys.ROOM_MODE] ?: "TEA"
+            roomMode = prefs[Keys.ROOM_MODE] ?: "TEA",
+            uiTheme = prefs[Keys.UI_THEME] ?: "TEA_CREAM",
+            musicEnabled = prefs[Keys.MUSIC_ENABLED] ?: true
         )
     }
 
@@ -167,6 +182,24 @@ class SettingsStore(private val context: Context) {
             it[Keys.ROOM_MODE] =
                 mode.trim().uppercase().takeIf { m -> m in setOf("TEA", "LIBRARY", "RAINY") }
                     ?: "TEA"
+        }
+
+    /** [mode] is a JarThemeMode name. Device-local: no sync bump. */
+    suspend fun setUiTheme(mode: String) =
+        context.dataStore.edit {
+            it[Keys.UI_THEME] =
+                mode.trim().uppercase().takeIf { m ->
+                    m in setOf(
+                        "TEA_CREAM", "NIGHT_LIBRARY", "RAINY_SLATE",
+                        "SAKURA_BLUSH", "MATCHA"
+                    )
+                } ?: "TEA_CREAM"
+        }
+
+    suspend fun setMusicEnabled(value: Boolean) =
+        context.dataStore.edit {
+            it[Keys.MUSIC_ENABLED] = value
+            it[Keys.SETTINGS_UPDATED_AT] = System.currentTimeMillis()
         }
 
     /** Device-local: no sync bump. */

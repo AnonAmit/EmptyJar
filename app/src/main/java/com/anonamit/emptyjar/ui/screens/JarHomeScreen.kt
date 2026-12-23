@@ -60,7 +60,7 @@ import com.anonamit.emptyjar.sync.SyncUiState
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.moment.JarRoom
 import com.anonamit.emptyjar.ui.moment.JarViewPreset
-import com.anonamit.emptyjar.ui.moment.MomentColors
+import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.PillButton
 import com.anonamit.emptyjar.ui.moment.SerifDisplay
 import com.anonamit.emptyjar.ui.moment.SerifHeading
@@ -233,9 +233,9 @@ fun JarHomeScreen(
                     .fillMaxWidth()
                     .shadow(12.dp, RoundedCornerShape(24.dp))
                     .clip(RoundedCornerShape(24.dp))
-                    .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
+                    .background(LocalUiPalette.current.surface.copy(alpha = 0.93f))
                     .border(
-                        1.dp, MomentColors.Hairline.copy(alpha = 0.8f),
+                        1.dp, LocalUiPalette.current.hairline.copy(alpha = 0.8f),
                         RoundedCornerShape(24.dp)
                     )
                     .padding(horizontal = 18.dp, vertical = 14.dp)
@@ -245,12 +245,12 @@ fun JarHomeScreen(
                         Text(
                             "EmptyJar",
                             style = SerifDisplay.copy(fontSize = 27.sp, lineHeight = 31.sp),
-                            color = MomentColors.Chocolate
+                            color = LocalUiPalette.current.ink
                         )
                         Text(
                             "${room.roomName} · ${viewModel.currentYear}",
                             style = TinyCaps,
-                            color = MomentColors.SoftBrown
+                            color = LocalUiPalette.current.muted
                         )
                     }
                     // Sound mute toggle.
@@ -258,7 +258,7 @@ fun JarHomeScreen(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(MomentColors.Cream)
+                            .background(LocalUiPalette.current.background)
                             .clickable(role = Role.Button) {
                                 viewModel.setSoundEnabled(!(settings?.soundEnabled ?: true))
                             },
@@ -275,7 +275,7 @@ fun JarHomeScreen(
                             } else {
                                 "Mute sounds"
                             },
-                            tint = MomentColors.Cocoa,
+                            tint = LocalUiPalette.current.secondary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -288,7 +288,7 @@ fun JarHomeScreen(
                         "${yearNotes.size} sealed " +
                             if (yearNotes.size == 1) "moment" else "moments",
                         style = SerifHeading.copy(fontSize = 16.sp),
-                        color = MomentColors.Cocoa
+                        color = LocalUiPalette.current.secondary
                     )
                 } else {
                     // Split good/tough bar.
@@ -298,7 +298,7 @@ fun JarHomeScreen(
                             .fillMaxWidth()
                             .height(10.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(MomentColors.Hairline)
+                            .background(LocalUiPalette.current.hairline)
                     ) {
                         if (goodCount > 0) {
                             Box(
@@ -360,7 +360,7 @@ fun JarHomeScreen(
                     Text(
                         subline,
                         style = SerifHeading.copy(fontSize = 13.sp),
-                        color = MomentColors.SoftBrown
+                        color = LocalUiPalette.current.muted
                     )
                 }
             }
@@ -396,12 +396,12 @@ fun JarHomeScreen(
                 Text(
                     "Drag to look around · Tap a slip to unfold it · Shake to stir",
                     style = SerifHeading.copy(fontSize = 13.sp),
-                    color = MomentColors.Chocolate,
+                    color = LocalUiPalette.current.ink,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(999.dp))
-                        .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
+                        .background(LocalUiPalette.current.surface.copy(alpha = 0.93f))
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
@@ -415,27 +415,27 @@ fun JarHomeScreen(
                         .align(Alignment.CenterHorizontally)
                         .shadow(8.dp, RoundedCornerShape(999.dp))
                         .clip(RoundedCornerShape(999.dp))
-                        .background(MomentColors.Chocolate)
+                        .background(LocalUiPalette.current.primary)
                         .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
                 ) {
                     Text(
                         "Replaying ${replayIndex + 1} of ${replayNotes.size}",
                         style = SerifHeading.copy(fontSize = 14.sp),
-                        color = MomentColors.Parchment
+                        color = LocalUiPalette.current.onPrimary
                     )
                     Spacer(Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(MomentColors.Parchment.copy(alpha = 0.18f))
+                            .background(LocalUiPalette.current.onPrimary.copy(alpha = 0.18f))
                             .clickable(role = Role.Button) { replaying = false },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Filled.Stop,
                             contentDescription = "Stop replay",
-                            tint = MomentColors.Parchment,
+                            tint = LocalUiPalette.current.onPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -472,20 +472,20 @@ fun JarHomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
+                            .background(LocalUiPalette.current.surface.copy(alpha = 0.93f))
                             .clickable(role = Role.Button, onClick = onOpenSettings)
                             .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
                         Icon(
                             icon, contentDescription = null,
-                            tint = MomentColors.Cocoa,
+                            tint = LocalUiPalette.current.secondary,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
                             label,
                             style = SerifHeading.copy(fontSize = 12.sp),
-                            color = MomentColors.Cocoa
+                            color = LocalUiPalette.current.secondary
                         )
                     }
                 }
@@ -504,7 +504,7 @@ fun JarHomeScreen(
                             .heightIn(min = 54.dp)
                             .shadow(6.dp, RoundedCornerShape(999.dp))
                             .clip(RoundedCornerShape(999.dp))
-                            .background(MomentColors.FrostedCream.copy(alpha = 0.94f))
+                            .background(LocalUiPalette.current.surface.copy(alpha = 0.94f))
                             .clickable(role = Role.Button) {
                                 replaying = !replaying
                                 if (replaying) replayIndex = 0
@@ -516,14 +516,14 @@ fun JarHomeScreen(
                             Icon(
                                 if (replaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                                 contentDescription = null,
-                                tint = MomentColors.Chocolate,
+                                tint = LocalUiPalette.current.ink,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 if (replayDay == today) "Replay today" else "Replay day",
                                 style = SerifHeading.copy(fontSize = 15.sp),
-                                color = MomentColors.Chocolate
+                                color = LocalUiPalette.current.ink
                             )
                         }
                     }
@@ -568,7 +568,7 @@ private fun CounterPill(
             .clip(RoundedCornerShape(999.dp))
             .background(
                 if (selected) kind.accent().copy(alpha = 0.55f)
-                else MomentColors.Cream.copy(alpha = 0.92f)
+                else LocalUiPalette.current.background.copy(alpha = 0.92f)
             )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp)
@@ -583,7 +583,7 @@ private fun CounterPill(
         Text(
             "$count ${kind.label}",
             style = SerifHeading.copy(fontSize = 15.sp),
-            color = MomentColors.Chocolate
+            color = LocalUiPalette.current.ink
         )
     }
 }
@@ -598,9 +598,9 @@ private fun SegmentedPills(
         modifier = Modifier
             .shadow(6.dp, RoundedCornerShape(999.dp))
             .clip(RoundedCornerShape(999.dp))
-            .background(MomentColors.FrostedCream.copy(alpha = 0.93f))
+            .background(LocalUiPalette.current.surface.copy(alpha = 0.93f))
             .border(
-                1.dp, MomentColors.Hairline.copy(alpha = 0.8f),
+                1.dp, LocalUiPalette.current.hairline.copy(alpha = 0.8f),
                 RoundedCornerShape(999.dp)
             )
             .padding(4.dp)
@@ -611,7 +611,7 @@ private fun SegmentedPills(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (selected) MomentColors.Chocolate else Color.Transparent
+                        if (selected) LocalUiPalette.current.primary else Color.Transparent
                     )
                     .clickable(role = Role.Button) { onSelect(index) }
                     .padding(horizontal = 11.dp, vertical = 7.dp),
@@ -621,9 +621,9 @@ private fun SegmentedPills(
                     label,
                     style = SerifHeading.copy(fontSize = 13.sp),
                     color = if (selected) {
-                        MomentColors.Parchment
+                        LocalUiPalette.current.onPrimary
                     } else {
-                        MomentColors.Cocoa
+                        LocalUiPalette.current.secondary
                     }
                 )
             }
@@ -636,7 +636,7 @@ private fun QuietPill(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(MomentColors.Chocolate)
+            .background(LocalUiPalette.current.primary)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center
@@ -644,7 +644,7 @@ private fun QuietPill(text: String, onClick: () -> Unit) {
         Text(
             text,
             style = SerifHeading.copy(fontSize = 13.sp),
-            color = MomentColors.Parchment
+            color = LocalUiPalette.current.onPrimary
         )
     }
 }

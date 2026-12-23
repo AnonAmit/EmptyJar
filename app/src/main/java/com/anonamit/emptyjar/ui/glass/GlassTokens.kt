@@ -87,10 +87,11 @@ data class GlassPalette(
 
 @Composable
 @ReadOnlyComposable
-fun glassPalette(): GlassPalette =
-    if (isGlassDark()) {
+fun glassPalette(): GlassPalette {
+    val palette = com.anonamit.emptyjar.ui.moment.LocalUiPalette.current
+    return if (isGlassDark()) {
         GlassPalette(
-            base = Color(0xFF2E211A).copy(alpha = 0.72f),
+            base = palette.surface.copy(alpha = 0.82f),
             lightTop = Color.White.copy(alpha = 0.10f),
             lightBottom = Color.White.copy(alpha = 0.02f),
             borderTop = Color.White.copy(alpha = 0.28f),
@@ -101,7 +102,7 @@ fun glassPalette(): GlassPalette =
         )
     } else {
         GlassPalette(
-            base = Color(0xFFFFFBF0).copy(alpha = 0.78f),
+            base = palette.surface.copy(alpha = 0.85f),
             lightTop = Color.White.copy(alpha = 0.55f),
             lightBottom = Color.White.copy(alpha = 0.10f),
             borderTop = Color.White.copy(alpha = 0.90f),
@@ -111,6 +112,7 @@ fun glassPalette(): GlassPalette =
             scrim = Color.White.copy(alpha = 0.10f)
         )
     }
+}
 
 /** Dock/toolbar height tokens. */
 object GlassChromeSize {

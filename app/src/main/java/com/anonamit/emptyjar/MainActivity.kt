@@ -13,12 +13,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -38,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.anonamit.emptyjar.diagnostics.AppLog
+import com.anonamit.emptyjar.feedback.AmbientMusic
 import com.anonamit.emptyjar.diagnostics.CrashReports
 import com.anonamit.emptyjar.notifications.ReminderScheduler
 import com.anonamit.emptyjar.ui.JarViewModel
@@ -51,7 +55,7 @@ import com.anonamit.emptyjar.ui.screens.NoteDetailScreen
 import com.anonamit.emptyjar.ui.screens.NotesScreen
 import com.anonamit.emptyjar.ui.screens.SettingsScreen
 import com.anonamit.emptyjar.ui.screens.WrappedScreen
-import com.anonamit.emptyjar.ui.theme.AppearanceMode
+import com.anonamit.emptyjar.ui.moment.JarThemeMode
 import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.ui.theme.EmptyJarTheme
 import kotlinx.coroutines.delay
@@ -66,12 +70,39 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: JarViewModel = viewModel()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            val darkTheme = when (settings?.appearanceMode) {
-                AppearanceMode.LIGHT -> false
-                AppearanceMode.DARK -> true
-                else -> isSystemInDarkTheme()
+            val jarTheme = JarThemeMode.fromName(settings?.uiTheme)
+
+            // Background music: starts on app open when the master
+            // sound toggle and the music toggle are on (both default
+            // on), pauses when backgrounded, resumes on return. The
+            // home speaker icon flips the master toggle, so it
+            // controls music and jar effects together.
+            val appContext = LocalContext.current
+            val music = remember { AmbientMusic(appContext) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, music) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> music.foreground = true
+                        Lifecycle.Event.ON_STOP -> music.foreground = false
+                        else -> Unit
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                music.foreground =
+                    lifecycleOwner.lifecycle.currentState
+                        .isAtLeast(Lifecycle.State.STARTED)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    music.release()
+                }
             }
-            EmptyJarTheme(darkTheme = darkTheme) {
+            LaunchedEffect(settings?.soundEnabled, settings?.musicEnabled) {
+                music.enabled = (settings?.soundEnabled ?: true) &&
+                    (settings?.musicEnabled ?: true)
+            }
+
+            EmptyJarTheme(jarTheme = jarTheme) {
                 EmptyJarNav(viewModel)
                 // If the previous launch crashed, offer the saved report
                 // (view / copy / share) once, right on the phone.
@@ -90,8 +121,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Destinations that show the floating glass dock. */
-private val topLevelRoutes = setOf("home", "notes", "wrapped", "settings")
+/**
+ * Destinations that show the floating glass dock. Wrapped is a
+ * full-screen story, so the dock stays hidden while it is open and
+ * returns on exit; Break the jar is likewise dock-free.
+ */
+private val topLevelRoutes = setOf("home", "notes", "settings")
 
 @Composable
 private fun EmptyJarNav(viewModel: JarViewModel) {

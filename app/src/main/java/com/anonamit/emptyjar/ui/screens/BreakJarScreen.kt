@@ -476,13 +476,13 @@ fun BreakJarScreen(
             }
         }
 
-        // Cinematic dim over everything except the copy's contrast needs:
-        // kept subtle and neutral — no glow, no colour wash.
+        // Warm dim over everything except the copy's contrast needs:
+        // deep chocolate, no glow, no colour wash.
         if (dim > 0.01f) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = dim * 0.55f))
+                    .background(Color(0xFF2A1D15).copy(alpha = dim * 0.55f))
             )
         }
 
@@ -564,14 +564,14 @@ private fun CeremonyCopy(
             headline = if (days == 1L) "One more day." else "$days days to go."
             body = "You break this jar on " +
                 (breakDate?.let { formatShortDate(it) } ?: "January 1") +
-                ". Until then, ${plural(noteCount, "good moment")} " +
+                ". Until then, ${plural(noteCount, "moment")} " +
                 (if (noteCount == 1) "waits" else "wait") +
                 " inside. A test break lives in Settings, under Developer."
         }
         BreakPhase.EMPTY -> {
             eyebrow = "An empty jar"
             headline = "Nothing to break yet."
-            body = "Fill the jar with good moments first. " +
+            body = "Fill the jar with moments first. " +
                 "Breaking it should feel like something."
         }
         BreakPhase.READY -> {
@@ -579,13 +579,13 @@ private fun CeremonyCopy(
             headline = if (alreadyOpened) {
                 "Your $year is already out."
             } else {
-                "${plural(noteCount, "good moment")}, waiting."
+                "${plural(noteCount, "moment")}, waiting."
             }
             body = if (alreadyOpened) {
                 "Break it again for the fun of it, or head straight to " +
                     "your memories and Wrapped."
             } else {
-                "A year of small good things, sealed in glass. " +
+                "A year of small moments, sealed in glass. " +
                     "When you are ready, break it open and read them back."
             }
         }
@@ -772,7 +772,7 @@ private fun ReadingStage(
                     color = colors.text
                 )
                 Text(
-                    "${plural(notes.size, "good moment")} · nothing deleted",
+                    "${plural(notes.size, "moment")} · nothing deleted",
                     style = TextStyle(fontFamily = CeremonySans, fontSize = 13.sp),
                     color = colors.secondary
                 )

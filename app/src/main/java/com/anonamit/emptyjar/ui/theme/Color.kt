@@ -3,18 +3,10 @@ package com.anonamit.emptyjar.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * EmptyJar v4.0.0 palette — warm cream/parchment, chocolate brown.
- *
- * Fixed contract (shared with the jar renderer, whose scene background
- * matches [BgLight] / [BgDark] exactly):
- * - Light: bg #F5F5F7, surface #FFFFFF, text #1D1D1F, secondary #6E6E73,
- *   accent #007AFF.
- * - Dark: bg #0B0B0D, surface #171719, text #F5F5F7, secondary #A1A1AA,
- *   accent #0A84FF.
- *
- * No orange, yellow, or amber anywhere in the UI. The only warm surface
- * left is the paper slip itself (ivory in light mode, soft charcoal
- * stock in dark mode) — paper is content, not chrome.
+ * EmptyJar palette tokens: warm cream/parchment, chocolate brown,
+ * butter yellow and lavender. The five user-selectable UI themes live
+ * in ui/moment/JarTheme.kt; Tea Cream (default) matches these values.
+ * No blue, no pure black anywhere in the UI.
  */
 
 // --- Light ---
@@ -59,10 +51,7 @@ val PaperInkDark = Color(0xFFF6EEDD)
 val PaperLineDark = Color(0xFF4A3828)
 val PaperEdgeDark = Color(0xFF543E2C)
 
-// --- Legacy v2 names, remapped ---
-// Wrapped/Break screens (another workstream) still import a few of
-// these. They now resolve to the v3 neutral/accent palette so nothing
-// amber survives anywhere. Do not use in new code.
+// --- Legacy names, remapped to the warm palette. Do not use in new code.
 val Cream = BgLight
 val Paper = PaperLight
 val PaperWarm = SurfaceMutedLight

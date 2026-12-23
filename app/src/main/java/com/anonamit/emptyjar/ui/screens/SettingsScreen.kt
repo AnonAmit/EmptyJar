@@ -4,6 +4,11 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +32,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
@@ -52,7 +59,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,7 +82,9 @@ import com.anonamit.emptyjar.ui.components.JarRendererInfo
 import com.anonamit.emptyjar.ui.components.copyToClipboard
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.GlassSegmentedControl
-import com.anonamit.emptyjar.ui.theme.AppearanceMode
+import com.anonamit.emptyjar.ui.moment.JarThemeMode
+import com.anonamit.emptyjar.ui.moment.LocalUiPalette
+import com.anonamit.emptyjar.ui.moment.SerifHeading
 import com.anonamit.emptyjar.ui.theme.EJRadius
 import com.anonamit.emptyjar.ui.theme.EJSpace
 import com.anonamit.emptyjar.util.ShareUtils
@@ -171,36 +186,35 @@ fun SettingsScreen(
                 return@Column
             }
 
-            // --- Appearance ---
+            // --- Theme ---
             EJGroupedList(
-                title = "Appearance",
-                footer = "System follows your phone's light or dark setting."
+                title = "Theme",
+                footer = "Recolours the whole app. The room backdrop on " +
+                    "home (Tea, Library, Rainy) stays your separate choice."
             ) {
+                val selectedTheme = JarThemeMode.fromName(s.uiTheme)
                 EJListRow(
-                    title = "Appearance",
+                    title = "Theme",
                     icon = Icons.Filled.Contrast,
-                    subtitle = when (s.appearanceMode) {
-                        AppearanceMode.LIGHT -> "Always light"
-                        AppearanceMode.DARK -> "Always dark"
-                        else -> "Matches your phone"
-                    }
+                    subtitle = "${selectedTheme.label} — ${selectedTheme.description}"
                 )
-                Box(
-                    modifier = Modifier.padding(
-                        start = EJSpace.md,
-                        end = EJSpace.md,
-                        bottom = EJSpace.md
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(
+                            start = EJSpace.md,
+                            end = EJSpace.md,
+                            bottom = EJSpace.md
+                        )
                 ) {
-                    GlassSegmentedControl(
-                        options = listOf(
-                            AppearanceMode.SYSTEM to "System",
-                            AppearanceMode.LIGHT to "Light",
-                            AppearanceMode.DARK to "Dark"
-                        ),
-                        selectedValue = s.appearanceMode,
-                        onSelect = { viewModel.setAppearanceMode(it) }
-                    )
+                    JarThemeMode.entries.forEach { theme ->
+                        ThemeSwatch(
+                            theme = theme,
+                            selected = theme == selectedTheme,
+                            onClick = { viewModel.setUiTheme(theme.name) }
+                        )
+                    }
                 }
             }
             EJSectionGap()
@@ -241,9 +255,17 @@ fun SettingsScreen(
                 EJSwitchRow(
                     title = "Sound",
                     icon = Icons.Filled.VolumeUp,
-                    subtitle = "Soft glass and paper sounds",
+                    subtitle = "Music and soft glass and paper sounds",
                     checked = s.soundEnabled,
                     onCheckedChange = { viewModel.setSoundEnabled(it) }
+                )
+                EJRowSeparator()
+                EJSwitchRow(
+                    title = "Background music",
+                    icon = Icons.Filled.MusicNote,
+                    subtitle = "A gentle ambient loop in the jar room",
+                    checked = s.musicEnabled,
+                    onCheckedChange = { viewModel.setMusicEnabled(it) }
                 )
                 EJRowSeparator()
                 EJSwitchRow(
@@ -660,4 +682,75 @@ private fun DriveBackupRows(
         destructive = true,
         onClick = onSignOut
     )
+}
+
+/** One theme choice: mini room preview (ground, card, primary, accents). */
+@Composable
+private fun ThemeSwatch(
+    theme: JarThemeMode,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = theme.palette
+    val ring = LocalUiPalette.current.ink
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(76.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 72.dp, height = 92.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(palette.background)
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) ring else palette.hairline,
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(8.dp)
+        ) {
+            Column {
+                Box(
+                    Modifier
+                        .size(width = 56.dp, height = 26.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(palette.surface)
+                        .border(1.dp, palette.hairline, RoundedCornerShape(9.dp))
+                )
+                Spacer(Modifier.height(7.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(
+                        Modifier
+                            .size(13.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.butter)
+                    )
+                    Box(
+                        Modifier
+                            .size(13.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.lavender)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .size(width = 56.dp, height = 16.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.primary)
+                )
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(
+            theme.label,
+            style = SerifHeading.copy(
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            ),
+            color = LocalUiPalette.current.ink,
+            textAlign = TextAlign.Center
+        )
+    }
 }

@@ -3,6 +3,7 @@ package com.anonamit.emptyjar.ui.wrapped
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
@@ -43,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anonamit.emptyjar.domain.MomentKind
+import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.util.formatNoteDate
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -110,7 +115,7 @@ private fun Headline(text: String, colors: CeremonyColors, size: Int = 42) {
         text,
         style = TextStyle(
             fontFamily = CeremonySerif,
-            fontWeight = FontWeight.Normal,
+            fontWeight = FontWeight.Bold,
             fontSize = size.sp,
             lineHeight = (size * 1.18f).sp
         ),
@@ -131,16 +136,90 @@ private fun Body(text: String, colors: CeremonyColors) {
     )
 }
 
+/** Frosted-cream card grouping recap rows, like the home status card. */
+@Composable
+private fun RecapCard(colors: CeremonyColors, content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surface.copy(alpha = 0.93f),
+        border = BorderStroke(1.dp, colors.hairline),
+        shadowElevation = if (colors.dark) 0.dp else 1.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) { content() }
+    }
+}
+
+/**
+ * Good/Tough split bar with labelled counts, matching the home status
+ * card. Counts are the real kind totals; they always sum to the jar.
+ */
+@Composable
+private fun KindSplit(model: WrappedModel, colors: CeremonyColors) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .background(colors.barTrack, RoundedCornerShape(5.dp))
+        ) {
+            if (model.goodCount > 0) {
+                Box(
+                    Modifier
+                        .weight(model.goodCount.toFloat())
+                        .height(10.dp)
+                        .background(colors.butter, RoundedCornerShape(5.dp))
+                )
+            }
+            if (model.toughCount > 0) {
+                Box(
+                    Modifier
+                        .weight(model.toughCount.toFloat())
+                        .height(10.dp)
+                        .background(colors.lavender, RoundedCornerShape(5.dp))
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(9.dp).background(colors.butter, CircleShape))
+            Spacer(Modifier.width(7.dp))
+            Text(
+                "${model.goodCount} Good",
+                style = TextStyle(
+                    fontFamily = CeremonySerif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                ),
+                color = colors.text
+            )
+            Spacer(Modifier.width(22.dp))
+            Box(Modifier.size(9.dp).background(colors.lavender, CircleShape))
+            Spacer(Modifier.width(7.dp))
+            Text(
+                "${model.toughCount} Tough",
+                style = TextStyle(
+                    fontFamily = CeremonySerif,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                ),
+                color = colors.text
+            )
+        }
+    }
+}
+
 /**
  * The jar as a quiet line drawing with one dot per slip (capped), filled
  * from the bottom. Deterministic dot placement — no randomness between
- * recompositions. This is EmptyJar's identity mark for Wrapped, drawn in
- * the neutral palette instead of a photograph or a gradient.
+ * recompositions. Dots are butter for Good slips and lavender for
+ * Tough ones, in the jar's real proportion.
  */
 @Composable
 fun JarGlyph(
     slipCount: Int,
     colors: CeremonyColors,
+    toughCount: Int = 0,
     modifier: Modifier = Modifier,
     active: Boolean = true,
     reducedMotion: Boolean = false
@@ -162,9 +241,9 @@ fun JarGlyph(
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = 3.5f, cap = StrokeCap.Round)
-        // Lid
+        // Cork lid
         drawLine(
-            colors.text,
+            if (colors.dark) colors.butter else Color(0xFFA67C52),
             Offset(w * 0.30f, h * 0.055f),
             Offset(w * 0.70f, h * 0.055f),
             strokeWidth = 7f,
@@ -193,8 +272,11 @@ fun JarGlyph(
             if (!shown) continue
             val x = innerLeft + fx * (innerRight - innerLeft)
             val y = innerBottom - fy * (innerBottom - innerTop)
+            val toughDots = if (slipCount > 0) {
+                (dots * toughCount / slipCount)
+            } else 0
             drawCircle(
-                color = if (i % 9 == 0) colors.accent else colors.secondary,
+                color = if (i < toughDots) colors.lavender else colors.butter,
                 radius = 4.2f,
                 center = Offset(x, y)
             )
@@ -225,7 +307,7 @@ private fun InvitationScene(
         Spacer(Modifier.height(16.dp))
         Reveal(active, 270, reducedMotion) {
             Body(
-                "Wrapped is the story of the good moments you save. " +
+                "Wrapped is the story of the moments you fold away. " +
                     "Drop in your first slip today, and by the end of ${model.year} " +
                     "this page will have a year to tell.",
                 colors
@@ -263,18 +345,18 @@ private fun CoverScene(
         Reveal(active, 0, reducedMotion) { Eyebrow("EmptyJar Wrapped", colors) }
         Spacer(Modifier.height(26.dp))
         Reveal(active, 90, reducedMotion) {
-            JarGlyph(model.totalNotes, colors, active = active, reducedMotion = reducedMotion)
+            JarGlyph(model.totalNotes, colors, toughCount = model.toughCount, active = active, reducedMotion = reducedMotion)
         }
         Spacer(Modifier.height(30.dp))
         Reveal(active, 200, reducedMotion) {
-            Headline("Your ${model.year},\nin good moments.", colors, size = 46)
+            Headline("Your ${model.year},\nfolded slip by slip.", colors, size = 46)
         }
         Spacer(Modifier.height(16.dp))
         Reveal(active, 300, reducedMotion) {
             Body(
                 buildString {
                     append(plural(model.totalNotes, "slip"))
-                    append(" saved")
+                    append(" saved — ${model.goodCount} good, ${model.toughCount} tough")
                     if (range.isNotEmpty()) append(", $range")
                     append(".")
                     if (model.sealed) {
@@ -296,7 +378,16 @@ private fun SingleScene(
 ) {
     val note = model.singleNote
     SceneColumn {
-        Reveal(active, 0, reducedMotion) { Eyebrow("One good moment", colors) }
+        Reveal(active, 0, reducedMotion) {
+            Eyebrow(
+                if (note?.momentKind == MomentKind.TOUGH) {
+                    "One tough moment"
+                } else {
+                    "One good moment"
+                },
+                colors
+            )
+        }
         Spacer(Modifier.height(20.dp))
         Reveal(active, 90, reducedMotion) {
             Headline("It starts with\none slip.", colors)
@@ -331,7 +422,7 @@ private fun CountScene(
     reducedMotion: Boolean
 ) {
     SceneColumn {
-        Reveal(active, 0, reducedMotion) { Eyebrow("Good moments saved", colors) }
+        Reveal(active, 0, reducedMotion) { Eyebrow("Moments saved", colors) }
         Spacer(Modifier.height(18.dp))
         Reveal(active, 80, reducedMotion) {
             AnimatedCount(
@@ -339,7 +430,7 @@ private fun CountScene(
                 active = active,
                 reducedMotion = reducedMotion,
                 style = TextStyle(
-                    fontFamily = CeremonySans,
+                    fontFamily = CeremonySerif,
                     fontWeight = FontWeight.Bold,
                     fontSize = 104.sp,
                     letterSpacing = (-2).sp
@@ -354,9 +445,11 @@ private fun CountScene(
                 size = 30
             )
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
+        Reveal(active, 220, reducedMotion) { KindSplit(model, colors) }
+        Spacer(Modifier.height(24.dp))
         Reveal(active, 260, reducedMotion) {
-            Column {
+            RecapCard(colors) {
                 RecapRow(
                     label = "Days you wrote",
                     value = plural(model.activeDays, "day"),
@@ -386,7 +479,7 @@ private fun CountScene(
             Body(
                 "On ${model.activePercent}% of " +
                     (if (model.yearComplete) "${model.year}" else "the days so far this year") +
-                    ", you found something good enough to write down.",
+                    ", you found a moment worth writing down.",
                 colors
             )
         }
@@ -481,7 +574,7 @@ private fun MonthBars(model: WrappedModel, colors: CeremonyColors, progress: Flo
                             fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = 11.sp
                         ),
-                        color = if (isBest) colors.accent else colors.secondary
+                        color = if (isBest) colors.text else colors.secondary
                     )
                     Spacer(Modifier.height(5.dp))
                 }
@@ -493,9 +586,9 @@ private fun MonthBars(model: WrappedModel, colors: CeremonyColors, progress: Flo
                         .height(barHeight.dp)
                         .background(
                             color = when {
-                                isBest -> colors.accent
+                                isBest -> colors.butter
                                 count > 0 -> colors.secondary.copy(alpha = 0.45f)
-                                else -> colors.barTrack
+                                else -> colors.hairline
                             },
                             shape = RoundedCornerShape(4.dp)
                         )
@@ -530,7 +623,7 @@ private fun StreakScene(
                     active = active,
                     reducedMotion = reducedMotion,
                     style = TextStyle(
-                        fontFamily = CeremonySans,
+                        fontFamily = CeremonySerif,
                         fontWeight = FontWeight.Bold,
                         fontSize = 96.sp,
                         letterSpacing = (-2).sp
@@ -555,7 +648,7 @@ private fun StreakScene(
             Body(
                 buildString {
                     if (range.isNotEmpty()) append("$range. ")
-                    append("Day after day, something good made the jar.")
+                    append("Day after day, a moment made the jar.")
                     when {
                         model.currentStreak >= 2 ->
                             append(" You are on a ${model.currentStreak}-day run right now.")
@@ -578,7 +671,7 @@ private fun StreakScene(
                         Box(
                             Modifier
                                 .size(11.dp)
-                                .background(colors.accent, CircleShape)
+                                .background(colors.butter, CircleShape)
                         )
                     }
                 }
@@ -645,7 +738,7 @@ private fun MoodScene(
     active: Boolean,
     reducedMotion: Boolean
 ) {
-    val progress = remember(model.moodCounts) {
+    val progress = remember(model.moodCounts, model.goodCount, model.toughCount) {
         Animatable(if (reducedMotion) 1f else 0f)
     }
     LaunchedEffect(active, reducedMotion) {
@@ -657,70 +750,157 @@ private fun MoodScene(
             }
         }
     }
-    val top = model.moodCounts.firstOrNull()
+    val headline = when {
+        model.goodCount > model.toughCount -> "Mostly good days,\nby the look of it."
+        model.toughCount > model.goodCount -> "A tougher year,\nhonestly kept."
+        model.totalNotes > 0 -> "Good and tough,\nevenly folded."
+        else -> "How the year felt."
+    }
     SceneColumn {
         Reveal(active, 0, reducedMotion) { Eyebrow("How the year felt", colors) }
         Spacer(Modifier.height(18.dp))
         Reveal(active, 90, reducedMotion) {
-            Headline(
-                if (top != null) "Mostly ${top.first}, by the look of it."
-                else "How the year felt.",
-                colors,
-                size = 38
-            )
+            Headline(headline, colors, size = 38)
         }
         Spacer(Modifier.height(30.dp))
         Reveal(active, 200, reducedMotion) {
             Column {
-                model.moodCounts.take(6).forEach { (mood, count) ->
-                    val fraction = if (model.moodTaggedCount == 0) 0f
-                    else count.toFloat() / model.moodTaggedCount
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                    ) {
-                        Text(mood, fontSize = 26.sp, modifier = Modifier.width(44.dp))
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(10.dp)
-                                .background(colors.barTrack, RoundedCornerShape(5.dp))
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(
-                                        (fraction * progress.value).coerceIn(0f, 1f)
-                                    )
-                                    .height(10.dp)
-                                    .background(colors.accent, RoundedCornerShape(5.dp))
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Text(
-                            "${WrappedData.percentOf(count, model.moodTaggedCount)}%",
-                            style = TextStyle(
-                                fontFamily = CeremonySans,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp
-                            ),
-                            color = colors.text,
-                            modifier = Modifier.width(48.dp),
-                            textAlign = TextAlign.End
-                        )
-                    }
-                }
+                KindBar(
+                    label = "Good",
+                    count = model.goodCount,
+                    total = model.totalNotes,
+                    barColor = colors.butter,
+                    progress = progress.value,
+                    colors = colors
+                )
+                KindBar(
+                    label = "Tough",
+                    count = model.toughCount,
+                    total = model.totalNotes,
+                    barColor = colors.lavender,
+                    progress = progress.value,
+                    colors = colors
+                )
             }
         }
         Spacer(Modifier.height(20.dp))
         Reveal(active, 320, reducedMotion) {
             Body(
-                "Share of the ${plural(model.moodTaggedCount, "slip")} " +
-                    "where you picked a mood.",
+                "Share of all ${plural(model.totalNotes, "slip")} in the jar — " +
+                    "${model.goodCount} good, ${model.toughCount} tough.",
                 colors
             )
         }
+        if (model.moodCounts.isNotEmpty()) {
+            Spacer(Modifier.height(26.dp))
+            Reveal(active, 400, reducedMotion) {
+                Column {
+                    Eyebrow("Moods you picked", colors)
+                    Spacer(Modifier.height(12.dp))
+                    model.moodCounts.take(6).forEach { (mood, count) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                        ) {
+                            Text(mood, fontSize = 24.sp, modifier = Modifier.width(44.dp))
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(10.dp)
+                                    .background(colors.barTrack, RoundedCornerShape(5.dp))
+                            ) {
+                                val fraction = if (model.moodTaggedCount == 0) 0f
+                                else count.toFloat() / model.moodTaggedCount
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(
+                                            (fraction * progress.value).coerceIn(0f, 1f)
+                                        )
+                                        .height(10.dp)
+                                        .background(colors.butter, RoundedCornerShape(5.dp))
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                "${WrappedData.percentOf(count, model.moodTaggedCount)}%",
+                                style = TextStyle(
+                                    fontFamily = CeremonySans,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp
+                                ),
+                                color = colors.text,
+                                modifier = Modifier.width(48.dp),
+                                textAlign = TextAlign.End
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Body(
+                        "Share of the ${plural(model.moodTaggedCount, "slip")} " +
+                            "where you picked a mood.",
+                        colors
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KindBar(
+    label: String,
+    count: Int,
+    total: Int,
+    barColor: Color,
+    progress: Float,
+    colors: CeremonyColors
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+    ) {
+        Box(Modifier.size(9.dp).background(barColor, CircleShape))
+        Spacer(Modifier.width(9.dp))
+        Text(
+            label,
+            style = TextStyle(
+                fontFamily = CeremonySerif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
+            ),
+            color = colors.text,
+            modifier = Modifier.width(62.dp)
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .height(12.dp)
+                .background(colors.barTrack, RoundedCornerShape(6.dp))
+        ) {
+            val fraction = if (total == 0) 0f else count.toFloat() / total
+            Box(
+                Modifier
+                    .fillMaxWidth((fraction * progress).coerceIn(0f, 1f))
+                    .height(12.dp)
+                    .background(barColor, RoundedCornerShape(6.dp))
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(
+            "$count · ${WrappedData.percentOf(count, total)}%",
+            style = TextStyle(
+                fontFamily = CeremonySans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp
+            ),
+            color = colors.text,
+            modifier = Modifier.width(76.dp),
+            textAlign = TextAlign.End
+        )
     }
 }
 
@@ -797,7 +977,7 @@ private fun SealedScene(
         }
         Spacer(Modifier.height(28.dp))
         Reveal(active, 360, reducedMotion) {
-            Column {
+            RecapCard(colors) {
                 val first = model.firstNote
                 val last = model.lastNote
                 if (first != null) {
@@ -825,12 +1005,14 @@ private fun FinaleScene(
         Reveal(active, 0, reducedMotion) { Eyebrow("EmptyJar Wrapped · ${model.year}", colors) }
         Spacer(Modifier.height(20.dp))
         Reveal(active, 90, reducedMotion) {
-            Headline("One good moment\na day.", colors, size = 40)
+            Headline("Every moment,\nkept.", colors, size = 40)
         }
         Spacer(Modifier.height(26.dp))
         Reveal(active, 200, reducedMotion) {
-            Column {
+            RecapCard(colors) {
                 RecapRow("Slips saved", groupedNumber(model.totalNotes), colors)
+                RecapRow("Good moments", groupedNumber(model.goodCount), colors)
+                RecapRow("Tough moments", groupedNumber(model.toughCount), colors)
                 RecapRow("Days you wrote", plural(model.activeDays, "day"), colors)
                 if (model.longestStreak >= 2) {
                     RecapRow(

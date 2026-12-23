@@ -35,25 +35,54 @@ object MomentColors {
     val WoodDark = Color(0xFF5F3D27)
 }
 
+/** Kind accent in the active UI theme (butter Good / lavender Tough). */
+@androidx.compose.runtime.Composable
 fun MomentKind.accent(): Color =
-    if (this == MomentKind.GOOD) MomentColors.Butter else MomentColors.Lavender
+    if (this == MomentKind.GOOD) LocalUiPalette.current.butter
+    else LocalUiPalette.current.lavender
 
+@androidx.compose.runtime.Composable
 fun MomentKind.soft(): Color =
-    if (this == MomentKind.GOOD) MomentColors.ButterSoft else MomentColors.LavenderSoft
+    if (this == MomentKind.GOOD) LocalUiPalette.current.butterSoft
+    else LocalUiPalette.current.lavenderSoft
 
-/** The three paper colours offered in the composer, per kind. */
+/**
+ * The eight paper colours offered in the composer, per kind.
+ * Indices 0..2 are the original v4.0.0 colours (unchanged meaning for
+ * existing notes/backups); 3..7 are the v4.0.2 additions.
+ */
 fun paperColor(kind: MomentKind, index: Int): Color = when (kind) {
     MomentKind.GOOD -> listOf(
-        Color(0xFFFBE7A1), // butter
-        Color(0xFFF6D8B8), // peach cream
-        Color(0xFFDCE8C8)  // sage cream
-    )[index.coerceIn(0, 2)]
+        Color(0xFFFBE7A1), // 0 butter
+        Color(0xFFF6D8B8), // 1 peach cream
+        Color(0xFFDCE8C8), // 2 sage cream
+        Color(0xFFCDEBDD), // 3 mint
+        Color(0xFFD6E6F2), // 4 sky
+        Color(0xFFF6DCE3), // 5 rose
+        Color(0xFFE3DBF7), // 6 lavender mist
+        Color(0xFFFDF3D8)  // 7 cream
+    )[index.coerceIn(0, 7)]
     MomentKind.TOUGH -> listOf(
-        Color(0xFFDDD3F5), // lavender
-        Color(0xFFC9D6EE), // dusk blue
-        Color(0xFFF0D3DC)  // muted rose
-    )[index.coerceIn(0, 2)]
+        Color(0xFFDDD3F5), // 0 lavender
+        Color(0xFFC9D6EE), // 1 dusk sky
+        Color(0xFFF0D3DC), // 2 muted rose
+        Color(0xFFCDEBDD), // 3 mint
+        Color(0xFFF6D8B8), // 4 peach cream
+        Color(0xFFFBE7A1), // 5 butter
+        Color(0xFFDCE8C8), // 6 sage cream
+        Color(0xFFFDF3D8)  // 7 cream
+    )[index.coerceIn(0, 7)]
 }
+
+/** Display name for a paper swatch, matching [paperColor] indices. */
+fun paperName(kind: MomentKind, index: Int): String = when (kind) {
+    MomentKind.GOOD -> listOf(
+        "Butter", "Peach", "Sage", "Mint", "Sky", "Rose", "Lavender", "Cream"
+    )
+    MomentKind.TOUGH -> listOf(
+        "Lavender", "Sky", "Rose", "Mint", "Peach", "Butter", "Sage", "Cream"
+    )
+}[index.coerceIn(0, 7)]
 
 val SerifDisplay = TextStyle(
     fontFamily = FontFamily.Serif,

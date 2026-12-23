@@ -2,7 +2,9 @@ package com.anonamit.emptyjar.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,12 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.domain.MomentKind
+import com.anonamit.emptyjar.domain.PAPER_CHOICES
 import com.anonamit.emptyjar.domain.encodeMoment
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.GlassMotion
 import com.anonamit.emptyjar.ui.moment.HandwrittenStyle
-import com.anonamit.emptyjar.ui.moment.MomentColors
+import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.PillButton
 import com.anonamit.emptyjar.ui.moment.SerifDisplay
 import com.anonamit.emptyjar.ui.moment.SerifHeading
@@ -62,6 +65,7 @@ import com.anonamit.emptyjar.ui.moment.dayPartLabel
 import com.anonamit.emptyjar.ui.moment.formatMomentDay
 import com.anonamit.emptyjar.ui.moment.formatMomentTime
 import com.anonamit.emptyjar.ui.moment.paperColor
+import com.anonamit.emptyjar.ui.moment.paperName
 import com.anonamit.emptyjar.ui.moment.soft
 import com.anonamit.emptyjar.ui.theme.EJSpace
 import kotlinx.coroutines.delay
@@ -71,9 +75,9 @@ private const val MAX_CHARS = 240
 
 /**
  * Composer (v4): "Fold your day" — a sticky-note card with Good/Tough
- * folder tabs, three paper colours, handwritten text and a 240-char
- * counter. Saving folds the card away; back home the cork lifts and
- * the slip flutters into the jar.
+ * folder tabs, eight paper colours, handwritten text and a 240-char
+ * counter. Saving folds the card down to a slip and flies it toward
+ * the jar; back home the cork lifts and the slip drops in and settles.
  */
 @Composable
 fun AddNoteScreen(
@@ -111,27 +115,27 @@ fun AddNoteScreen(
                     Text(
                         "Fold your day",
                         style = SerifDisplay,
-                        color = MomentColors.Chocolate
+                        color = LocalUiPalette.current.ink
                     )
                     Text(
                         "${formatMomentDay(now)} · ${formatMomentTime(now)} · " +
                             dayPartLabel(now),
                         style = TinyCaps,
-                        color = MomentColors.SoftBrown
+                        color = LocalUiPalette.current.muted
                     )
                 }
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(MomentColors.FrostedCream.copy(alpha = 0.9f))
+                        .background(LocalUiPalette.current.surface.copy(alpha = 0.9f))
                         .clickable(role = Role.Button, onClick = onDone),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Filled.Close,
                         contentDescription = "Close",
-                        tint = MomentColors.Chocolate
+                        tint = LocalUiPalette.current.ink
                     )
                 }
             }
@@ -167,7 +171,7 @@ fun AddNoteScreen(
                             Text(
                                 entry.label,
                                 style = SerifHeading.copy(fontSize = 17.sp),
-                                color = MomentColors.Chocolate
+                                color = LocalUiPalette.current.ink
                             )
                         }
                     }
@@ -181,13 +185,21 @@ fun AddNoteScreen(
                     .fillMaxWidth()
                     .rotate(-0.6f)
                     .graphicsLayer {
+                        // Fold-in: the card folds flat (first half),
+                        // shrinks to slip size and flies down toward
+                        // where the jar sits back home (second half),
+                        // fading only as it arrives.
                         val p = foldProgress.value
-                        transformOrigin = TransformOrigin(0.5f, 0f)
-                        scaleY = 1f - 0.72f * p
-                        scaleX = 1f - 0.10f * p
-                        translationY = p * 260.dp.toPx()
-                        alpha = 1f - p
-                        rotationZ = p * -4f
+                        val fold = (p / 0.45f).coerceIn(0f, 1f)
+                        val fly = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                        val flyEased = fly * fly * (3f - 2f * fly)
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        scaleY = (1f - 0.82f * fold) * (1f - 0.35f * flyEased)
+                        scaleX = (1f - 0.18f * fold) * (1f - 0.55f * flyEased)
+                        translationY = flyEased * 420.dp.toPx()
+                        rotationZ = -0.6f + fold * 3f - flyEased * 9f
+                        alpha = if (p < 0.82f) 1f
+                        else 1f - (p - 0.82f) / 0.18f
                     }
                     .shadow(14.dp, RoundedCornerShape(6.dp, 18.dp, 18.dp, 18.dp))
                     .clip(RoundedCornerShape(6.dp, 18.dp, 18.dp, 18.dp))
@@ -203,7 +215,7 @@ fun AddNoteScreen(
                                 "A tough moment"
                             },
                             style = TinyCaps,
-                            color = MomentColors.Cocoa,
+                            color = LocalUiPalette.current.secondary,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
@@ -212,7 +224,7 @@ fun AddNoteScreen(
                             color = if (text.length >= MAX_CHARS) {
                                 Color(0xFFB03A2E)
                             } else {
-                                MomentColors.SoftBrown
+                                LocalUiPalette.current.muted
                             }
                         )
                     }
@@ -221,11 +233,11 @@ fun AddNoteScreen(
                         value = text,
                         onValueChange = { text = it.take(MAX_CHARS) },
                         textStyle = HandwrittenStyle.copy(
-                            color = MomentColors.Chocolate,
+                            color = LocalUiPalette.current.ink,
                             fontSize = 23.sp,
                             lineHeight = 33.sp
                         ),
-                        cursorBrush = SolidColor(MomentColors.Chocolate),
+                        cursorBrush = SolidColor(LocalUiPalette.current.ink),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 190.dp),
@@ -243,7 +255,7 @@ fun AddNoteScreen(
                                             fontSize = 23.sp,
                                             lineHeight = 33.sp
                                         ),
-                                        color = MomentColors.Cocoa.copy(alpha = 0.55f)
+                                        color = LocalUiPalette.current.secondary.copy(alpha = 0.55f)
                                     )
                                 }
                                 inner()
@@ -255,31 +267,54 @@ fun AddNoteScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            // Paper colour choices.
+            // Paper colour choices: eight pastels, scrollable swatches.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "PAPER",
                     style = TinyCaps,
-                    color = MomentColors.SoftBrown
+                    color = LocalUiPalette.current.muted
                 )
-                Spacer(Modifier.width(14.dp))
-                repeat(3) { index ->
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    paperName(kind, paper),
+                    style = SerifHeading.copy(fontSize = 14.sp),
+                    color = LocalUiPalette.current.secondary
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(PAPER_CHOICES) { index ->
                     val selected = paper == index
                     Box(
                         modifier = Modifier
-                            .size(if (selected) 46.dp else 40.dp)
-                            .shadow(if (selected) 6.dp else 2.dp, CircleShape)
+                            .size(46.dp)
+                            .shadow(if (selected) 7.dp else 2.dp, CircleShape)
                             .clip(CircleShape)
                             .background(paperColor(kind, index))
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) {
+                                    LocalUiPalette.current.ink
+                                } else {
+                                    LocalUiPalette.current.hairline
+                                },
+                                shape = CircleShape
+                            )
                             .clickable(role = Role.Button) { paper = index },
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
                             Box(
                                 modifier = Modifier
-                                    .size(12.dp)
+                                    .size(11.dp)
                                     .clip(CircleShape)
-                                    .background(MomentColors.Chocolate)
+                                    .background(LocalUiPalette.current.ink)
                             )
                         }
                     }
@@ -302,8 +337,14 @@ fun AddNoteScreen(
                         if (reducedMotion) {
                             delay(80)
                         } else {
-                            foldProgress.animateTo(1f, GlassMotion.gentleSpring())
-                            delay(100)
+                            foldProgress.animateTo(
+                                1f,
+                                androidx.compose.animation.core.tween(
+                                    durationMillis = 700,
+                                    easing = androidx.compose.animation.core
+                                        .FastOutSlowInEasing
+                                )
+                            )
                         }
                         onDone()
                     }

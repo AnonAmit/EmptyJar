@@ -21,7 +21,8 @@ fun AmbientBackground(
     reducedMotion: Boolean = false,
     dim: Float = 0f
 ) {
-    val dark = isGlassDark()
+    val palette = com.anonamit.emptyjar.ui.moment.LocalUiPalette.current
+    val dark = palette.dark
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -29,11 +30,11 @@ fun AmbientBackground(
 
         drawRect(
             brush = Brush.verticalGradient(
-                if (dark) {
-                    listOf(Color(0xFF2E211A), Color(0xFF211812), Color(0xFF1A120D))
-                } else {
-                    listOf(Color(0xFFFBF3DF), Color(0xFFF6EEDD), Color(0xFFEFDFC2))
-                }
+                listOf(
+                    palette.backgroundTop,
+                    palette.background,
+                    palette.backgroundBottom
+                )
             )
         )
 
@@ -66,7 +67,7 @@ fun AmbientBackground(
         }
 
         if (dim > 0f) {
-            drawRect(color = Color.Black.copy(alpha = (dim * 0.62f).coerceIn(0f, 0.85f)))
+            drawRect(color = Color(0xFF2A1D15).copy(alpha = (dim * 0.62f).coerceIn(0f, 0.85f)))
         }
     }
 }

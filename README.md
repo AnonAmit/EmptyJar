@@ -1,110 +1,87 @@
-<div align="center">
+![EmptyJar on Android: a glass jar with cork and pastel slips in the Tea Room, with 2 Good and 1 Tough moments](docs/assets/hero.png)
 
-# 🫙 EmptyJar
+# EmptyJar • Fold your day, one jar a year
 
-### Fold your day. One jar a year. One unforgettable New Year.
+EmptyJar is a digital gratitude jar for Android. Every day, fold **one small moment** into the jar — a **Good** one in butter yellow, or a **Tough** one in lavender. A kind word, a good chai, a tiny win, or the heavy thing you don't want to carry alone. The jar fills up, slip by slip, all year long. On **January 1st, break the jar open** and relive your whole year.
 
-[![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Build](https://github.com/AnonAmit/EmptyJar/actions/workflows/android.yml/badge.svg)](https://github.com/AnonAmit/EmptyJar/actions/workflows/android.yml)
+**[Download the latest APK](https://github.com/AnonAmit/EmptyJar/releases/latest)** · [All releases](https://github.com/AnonAmit/EmptyJar/releases) · [Report a bug](https://github.com/AnonAmit/EmptyJar/issues)
 
-**[Download the latest release](https://github.com/AnonAmit/EmptyJar/releases/latest)** · [Report a bug](https://github.com/AnonAmit/EmptyJar/issues) · [Request a feature](https://github.com/AnonAmit/EmptyJar/issues)
+> **Android 8.0+ · Works fully offline**
+> No account, no ads, no tracking. Your moments live on your phone. Google Drive backup is optional and uses a private app folder only EmptyJar can see.
 
-</div>
+## From a day to a slip in the jar
 
----
+> Chai with a friend, rain outside, no hurry.
 
-## What is EmptyJar?
+Tap **Write a moment**, pick **Good** or **Tough**, choose one of **eight paper colours**, and write it like a sticky note. Tap **Fold it into the jar** and watch it happen: the note folds down to a slip, the cork lifts, and your slip flies in and settles among the others. Even a small thing counts. A good chai counts.
 
-EmptyJar is a digital version of a simple, beautiful ritual: the gratitude jar.
+![EmptyJar composer with Good and Tough tabs and eight paper colours, next to the five UI themes](docs/assets/composer-themes.png)
 
-Every day, you fold **one small moment** into the jar — a good one (butter yellow) or a tough one (lavender). A kind word, a good chai, a tiny win, or the heavy thing you don't want to carry alone. The jar fills up, slip by slip, all year long.
+*The composer and theme panels are mockups drawn in the app's palette. The hero image above is a real screenshot.*
 
-On **January 1st, you break the jar open** and relive your entire year, one good moment at a time. Then EmptyJar builds your **Year Wrapped** — a Spotify-style recap of your year in good moments.
+- **Eight paper colours** — butter, peach, sage, mint, sky, rose, lavender and cream. Sealed slips keep their colour; only the words stay hidden.
+- **Five UI themes** — Tea Cream, Night Library, Rainy Slate, Sakura Blush and Matcha recolour the whole app. Pick yours in **Settings → Theme**.
+- **Day Ledger** — every slip by day, with search and Good/Tough filters. Tap a slip in the jar to unfold it, or replay the whole day.
+- **Seal mode** — hide your words until break day, like the real jar. Counts and colours stay visible, text stays folded.
+- **Gentle reminder** — one quiet nudge a day: *"Fold your day."*
+- **Background music** — a soft ambient loop in the jar room, on by default. The speaker icon on home mutes music and effects together; **Settings → Background music** controls just the music.
 
-> Even a small thing counts. A good chai counts.
+## Three rooms for your jar
 
-## ✨ Features
+![Phone mockups of EmptyJar in the Tea Room, Night Library and Rainy Window rooms](docs/assets/rooms.png)
 
-| | |
-|---|---|
-| 🫙 **Painted jar room** | A glass apothecary jar with cork, twine and a sun/moon tag, painted in native Compose Canvas — no 3D engine, no native crashes. Drag to look around with parallax, tap a slip to unfold it, shake to stir. |
-| 🏠 **Three rooms** | Tea room with shoji light and incense, a night library under a moon window, or a rainy window with candles. Front / Top / Side views of the jar. |
-| 📝 **Good & tough moments** | Fold your day on a sticky note — Good or Tough, three paper colours, handwritten feel. The cork lifts and your slip flutters in. |
-| 💥 **Break the jar** | A New Year ceremony: cracks spread, glass shatters, and your year reveals itself slip by slip. |
-| ✨ **Warm parchment design** | Cream room, chocolate-brown ink, serif headings, frosted-cream cards, butter yellow and lavender paper. Day Ledger with search and filters, replay-the-day, unfold view. |
-| 🔊 **Haptics & sound** | Tactile ticks as slips collide, paper rustles, glass taps, lid clicks — synthesized, subtle, toggleable. |
-| 🎁 **Year Wrapped** | A cinematic story recap: total moments, monthly rhythm, longest streak, most-written words, mood mix — plus a shareable recap card. |
-| ☁️ **Google Drive sync** | Backs up to your own Google Drive. New phone? Sign in and everything comes back. |
-| 🔔 **Gentle reminders** | A daily nudge: *"Fold your day"* |
-| 🔒 **Private by design** | Notes live on your device. Drive backup uses a private app folder only EmptyJar can access. No ads, no tracking. |
-| 📤 **Export anytime** | Your slips, your data — export as text or JSON whenever you like. |
+*Room panels are mockups. In the app the jar, cork, twine tag and slips are painted natively with Compose Canvas — no 3D engine.*
 
-## 📱 Screenshots
+- **Tea Room** — shoji light, incense, a plum branch.
+- **Night Library** — moon window, bookshelves, lamplight.
+- **Rainy Window** — rain on the glass, candles lit.
+- **Drag to look around** with parallax, switch **Front / Top / Side** views, shake to stir the pile. Soft paper and glass sounds, with a mute toggle.
 
-| Jar room | Fold your day | Day Ledger | Wrapped |
-|---|---|---|---|
-| _coming soon_ | _coming soon_ | _coming soon_ | _coming soon_ |
+## Break the jar, then Wrapped
 
-## ⬇️ Download
+On break day, press and hold. The room dims, the glass cracks, and your year spills out — then you read it back slip by slip, oldest first. Nothing is deleted; your archive stays.
 
-Grab the latest signed APK from **[GitHub Releases](https://github.com/AnonAmit/EmptyJar/releases/latest)** and install it on any Android 8.0+ device.
+![EmptyJar Year Wrapped count page in cream and chocolate, showing 3 slips in the jar, 2 Good and 1 Tough](docs/assets/wrapped.png)
 
-> Android may ask you to allow installs from your browser/files app the first time — that's normal for APK installs outside the Play Store.
+*Wrapped panel is a mockup in the app's palette.*
 
-## 🛠️ Tech stack
+**Year Wrapped** tells your year as a story: total moments with the honest Good/Tough split, your monthly rhythm, longest streak, the words you kept returning to, and a shareable recap card. If your jar is sealed, Wrapped only counts and dates — it never peeks.
 
-- **Kotlin** + **Jetpack Compose** (Material 3)
-- **Compose Canvas** painted scene — rooms, glass jar, paper slips and animations are all drawn in code; zero native rendering libraries, so the APK stays small and launches everywhere
-- **Room** for local storage, **DataStore** for settings
-- **WorkManager** for reminders and background sync
-- **Google Sign-In** + **Drive REST API** (app-data scope) for backup & sync
-- Procedurally synthesized sound design (pure-Python synthesis, no audio assets)
+## Install and start folding
 
-## 🏗️ Build from source
+1. Open the [latest release](https://github.com/AnonAmit/EmptyJar/releases/latest) on Android and download the APK. If you already have EmptyJar, keep it installed and choose **Update** — your jar and moments stay.
+2. Open EmptyJar and tap **Write a moment**. No account or setup needed; everything works offline.
+3. Optional: in **Settings**, turn on the daily reminder, seal your slips until break day, or pick your room and theme.
 
-```bash
+### Google Drive backup
+
+| To use | Setup |
+| --- | --- |
+| Offline only | Nothing. Moments, Wrapped and export all work on-device. |
+| Drive backup | Sign in from **Settings → Google Drive backup**. Backup uses the private `drive.appdata` folder, so EmptyJar cannot see your other files. Note: Drive sign-in needs a Google Cloud OAuth Android client configured for the app's package and signing certificate — if sign-in says it is not configured yet, the app keeps working offline and export still covers you. |
+| Export | **Settings → Export as text / JSON** anytime. Your slips, your data. |
+
+## Privacy
+
+EmptyJar starts offline and stays that way unless you turn on Drive backup. There are no ads, no analytics SDKs and no tracking. Moments are stored on your device; Drive backup goes to your own Google Drive's private app folder. Sealed slips are never shown in Wrapped, the share card or notifications before break day.
+
+[Report a bug](https://github.com/AnonAmit/EmptyJar/issues/new/choose)
+
+## For developers
+
+EmptyJar is a native Kotlin app built with Jetpack Compose and Material 3. The jar and rooms are painted with Compose Canvas — there is no native 3D engine in the startup path. Notes live in Room; settings in DataStore; Drive sync uses the `drive.appdata` scope with last-write-wins settings merge.
+
+Use JDK 21, Android SDK Platform 36 and Gradle 8.13. Open the project in Android Studio and let it sync (it generates the Gradle wrapper on first sync), then run the `app` configuration — or from a terminal with Gradle installed:
+
+```sh
 git clone https://github.com/AnonAmit/EmptyJar.git
 cd EmptyJar
-./gradlew assembleDebug
+gradle wrapper
+./gradlew :app:assembleDebug
 ```
 
-Or open the project in **Android Studio** (Ladybug or newer) and hit Run. Minimum SDK 26, target SDK 36.
+Release APKs are signed and published on [GitHub Releases](https://github.com/AnonAmit/EmptyJar/releases) by CI on every version tag.
 
-### Google Drive sync setup (optional)
+## Ownership
 
-Drive sync needs a free OAuth client from Google Cloud Console:
-
-1. Create a project at [console.cloud.google.com](https://console.cloud.google.com)
-2. Enable the **Google Drive API**
-3. Configure the **OAuth consent screen** (External; add your email as a test user)
-4. Create an **Android OAuth client** with package `com.anonamit.emptyjar` and your signing key's SHA-1 fingerprint
-
-Without this, the app works fully offline — only the Drive sign-in will show a "not configured" message.
-
-## 🗺️ Roadmap
-
-- [ ] Play Store release
-- [ ] Home-screen widget (today's slip at a glance)
-- [ ] Photo slips
-- [ ] Multiple jars (work jar, family jar…)
-- [ ] Themes and jar skins
-- [ ] Year-over-year Wrapped comparison
-
-## 🤝 Contributing
-
-Issues and pull requests are welcome. If EmptyJar made your year a little brighter, a ⭐ on the repo means a lot.
-
-## 📄 License
-
-Released under the [MIT License](LICENSE) — free to use, learn from, and build on.
-
----
-
-<div align="center">
-
-Made with ❤️ in India 🇮🇳 by [Amit Sahani](https://github.com/AnonAmit)
-
-</div>
+EmptyJar is an independent project owned and maintained by [**AnonAmit**](https://github.com/AnonAmit), open source from India 🇮🇳. Released under the [MIT License](LICENSE).

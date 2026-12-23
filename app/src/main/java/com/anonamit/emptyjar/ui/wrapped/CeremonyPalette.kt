@@ -37,19 +37,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.util.formatNoteDate
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * EmptyJar v3 neutral palette (fixed contract) for Wrapped + Break.
+ * Ceremony palette for Wrapped + Break the jar (v4): the same warm
+ * Moment Jar room as the home screen — cream / parchment ground, dark
+ * chocolate ink and primary, butter yellow for Good moments, lavender
+ * for Tough ones, frosted-cream cards, serif display type.
  *
- * Deliberately independent of `ui/theme/` and `ui/glass/`, which are being
- * rebuilt in parallel: these screens render the contract colours directly
- * and only borrow light/dark *detection* from the Material colour scheme,
- * so they look correct before, during, and after the theme rebuild.
- * No amber/orange/yellow anywhere; ice blue is the single restrained accent.
+ * The dark variant is a deep warm chocolate room (never blue, never
+ * pure black) so the ceremony still matches the jar when the device
+ * is in dark mode. Values mirror ui/moment/MomentPalette.kt.
  */
 data class CeremonyColors(
     val dark: Boolean,
@@ -58,47 +60,73 @@ data class CeremonyColors(
     val text: Color,
     val secondary: Color,
     val hairline: Color,
+    /** Primary action fill: dark chocolate (light) / butter (dark). */
     val accent: Color,
     val onAccent: Color,
     val barTrack: Color,
-    /** Paper slip stock (ivory light / charcoal dark). */
-    val paper: Color
+    /** Paper slip stock (parchment light / warm cocoa dark). */
+    val paper: Color,
+    /** Good-moment accent. */
+    val butter: Color,
+    /** Tough-moment accent. */
+    val lavender: Color
 )
 
 object CeremonyPalette {
     val light = CeremonyColors(
         dark = false,
-        background = Color(0xFFF5F5F7),
-        surface = Color(0xFFFFFFFF),
-        text = Color(0xFF1D1D1F),
-        secondary = Color(0xFF6E6E73),
-        hairline = Color(0xFFD9D9DE),
-        accent = Color(0xFF007AFF),
-        onAccent = Color(0xFFFFFFFF),
-        barTrack = Color(0xFFECECF0),
-        paper = Color(0xFFFDFCF7)
+        background = Color(0xFFF6EEDD),
+        surface = Color(0xFFFFFBF0),
+        text = Color(0xFF3B2A20),
+        secondary = Color(0xFF6B4F3A),
+        hairline = Color(0xFFE3D5BE),
+        accent = Color(0xFF3B2A20),
+        onAccent = Color(0xFFF6EEDD),
+        barTrack = Color(0xFFFBE7A1),
+        paper = Color(0xFFFBF5E6),
+        butter = Color(0xFFF2C94C),
+        lavender = Color(0xFFB7A6E3)
     )
     val dark = CeremonyColors(
         dark = true,
-        background = Color(0xFF0B0B0D),
-        surface = Color(0xFF171719),
-        text = Color(0xFFF5F5F7),
-        secondary = Color(0xFFA1A1AA),
-        hairline = Color(0xFF2C2C30),
-        accent = Color(0xFF0A84FF),
-        onAccent = Color(0xFFFFFFFF),
-        barTrack = Color(0xFF232327),
-        paper = Color(0xFF202023)
+        background = Color(0xFF2A1D15),
+        surface = Color(0xFF3B2A20),
+        text = Color(0xFFF6EEDD),
+        secondary = Color(0xFFD8C3A5),
+        hairline = Color(0xFF54402F),
+        accent = Color(0xFFF2C94C),
+        onAccent = Color(0xFF3B2A20),
+        barTrack = Color(0xFF4A3626),
+        paper = Color(0xFF453122),
+        butter = Color(0xFFF2C94C),
+        lavender = Color(0xFFB7A6E3)
     )
 
     fun colors(dark: Boolean): CeremonyColors = if (dark) this.dark else light
 }
 
-/** Contract colours matching the current light/dark mode. */
+/**
+ * Ceremony colours from the active UI theme, so Wrapped and Break
+ * the jar recolour with the rest of the chrome. Tea Cream (default)
+ * gives the cream room; Night Library the deep chocolate one.
+ */
 @Composable
 fun rememberCeremonyColors(): CeremonyColors {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return CeremonyPalette.colors(dark)
+    val palette = com.anonamit.emptyjar.ui.moment.LocalUiPalette.current
+    return CeremonyColors(
+        dark = palette.dark,
+        background = palette.background,
+        surface = palette.surface,
+        text = palette.ink,
+        secondary = palette.secondary,
+        hairline = palette.hairline,
+        accent = palette.primary,
+        onAccent = palette.onPrimary,
+        barTrack = palette.butterSoft,
+        paper = palette.parchment,
+        butter = palette.butter,
+        lavender = palette.lavender
+    )
 }
 
 /** Editorial serif for Wrapped / memory storytelling. */
@@ -124,7 +152,7 @@ fun Eyebrow(text: String, colors: CeremonyColors, modifier: Modifier = Modifier)
             fontSize = 12.sp,
             letterSpacing = 2.2.sp
         ),
-        color = colors.accent,
+        color = colors.secondary,
         modifier = modifier
     )
 }
@@ -227,9 +255,9 @@ fun CeremonyPrimaryButton(
         Text(
             text,
             style = TextStyle(
-                fontFamily = CeremonySans,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp
+                fontFamily = CeremonySerif,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp
             )
         )
     }
@@ -249,7 +277,7 @@ fun CeremonyGhostButton(
         enabled = enabled,
         shape = RoundedCornerShape(50),
         colors = ButtonDefaults.textButtonColors(
-            contentColor = if (accent) colors.accent else colors.text,
+            contentColor = if (accent) colors.text else colors.secondary,
             disabledContentColor = colors.secondary
         ),
         modifier = modifier.height(52.dp)
@@ -266,8 +294,8 @@ fun CeremonyGhostButton(
 }
 
 /**
- * A memory slip as a quiet paper card: flat surface, hairline border,
- * serif text. No tilt, no glow, no ruled lines. When [excerpt] is null the
+ * A memory slip as a parchment paper card: frosted surface, hairline
+ * border, serif text, butter/lavender kind dot. When [excerpt] is null the
  * card shows date only (sealed) — sealed text is never rendered.
  */
 @Composable
@@ -292,9 +320,31 @@ fun MemorySlipCard(
                 Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showMood && !note.mood.isNullOrBlank() && excerpt != null) {
-                    Text(com.anonamit.emptyjar.domain.momentLabel(note), fontSize = 15.sp)
-                    Spacer(Modifier.width(8.dp))
+                if (showMood && excerpt != null) {
+                    val kind = note.momentKind
+                    androidx.compose.foundation.layout.Box(
+                        Modifier
+                            .size(9.dp)
+                            .background(
+                                if (kind == com.anonamit.emptyjar.domain.MomentKind.GOOD) {
+                                    colors.butter
+                                } else {
+                                    colors.lavender
+                                },
+                                androidx.compose.foundation.shape.CircleShape
+                            )
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        com.anonamit.emptyjar.domain.momentLabel(note),
+                        style = TextStyle(
+                            fontFamily = CeremonySans,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        ),
+                        color = colors.text
+                    )
+                    Spacer(Modifier.width(10.dp))
                 }
                 Text(
                     formatNoteDate(note.createdAt),
