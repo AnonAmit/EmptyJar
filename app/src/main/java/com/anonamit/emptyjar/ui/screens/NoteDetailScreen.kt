@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.data.Note
 import com.anonamit.emptyjar.domain.momentKind
+import com.anonamit.emptyjar.domain.fontIndex
+import com.anonamit.emptyjar.domain.inkIndex
 import com.anonamit.emptyjar.domain.paperIndex
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
@@ -215,7 +217,7 @@ fun NoteDetailScreen(
                     icon = Icons.Filled.Check,
                     enabled = text.isNotBlank(),
                     onClick = {
-                        viewModel.updateNote(current, text, com.anonamit.emptyjar.domain.encodeMoment(kind, paper))
+                        viewModel.updateNote(current, text, com.anonamit.emptyjar.domain.encodeMoment(kind, paper, current.fontIndex, current.inkIndex))
                         onBack()
                     },
                     modifier = Modifier.fillMaxWidth()

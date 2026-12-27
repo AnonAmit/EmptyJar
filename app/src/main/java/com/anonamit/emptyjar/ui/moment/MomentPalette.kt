@@ -60,8 +60,16 @@ fun paperColor(kind: MomentKind, index: Int): Color = when (kind) {
         Color(0xFFD6E6F2), // 4 sky
         Color(0xFFF6DCE3), // 5 rose
         Color(0xFFE3DBF7), // 6 lavender mist
-        Color(0xFFFDF3D8)  // 7 cream
-    )[index.coerceIn(0, 7)]
+        Color(0xFFFDF3D8), // 7 cream
+        Color(0xFFF9C6B8), // 8 coral
+        Color(0xFFF3E5AB), // 9 lemon
+        Color(0xFFC8E6C9), // 10 pistachio
+        Color(0xFFB2DFDB), // 11 aqua
+        Color(0xFFBBDEFB), // 12 periwinkle
+        Color(0xFFF8BBD0), // 13 blush
+        Color(0xFFD1C4E9), // 14 lilac
+        Color(0xFFEAD9C2)  // 15 sand
+    )[index.coerceIn(0, 15)]
     MomentKind.TOUGH -> listOf(
         Color(0xFFDDD3F5), // 0 lavender
         Color(0xFFC9D6EE), // 1 dusk sky
@@ -70,19 +78,84 @@ fun paperColor(kind: MomentKind, index: Int): Color = when (kind) {
         Color(0xFFF6D8B8), // 4 peach cream
         Color(0xFFFBE7A1), // 5 butter
         Color(0xFFDCE8C8), // 6 sage cream
-        Color(0xFFFDF3D8)  // 7 cream
-    )[index.coerceIn(0, 7)]
+        Color(0xFFFDF3D8), // 7 cream
+        Color(0xFFD1C4E9), // 8 lilac
+        Color(0xFFBBDEFB), // 9 periwinkle
+        Color(0xFFB2DFDB), // 10 aqua
+        Color(0xFFF8BBD0), // 11 blush
+        Color(0xFFF9C6B8), // 12 coral
+        Color(0xFFC8E6C9), // 13 pistachio
+        Color(0xFFF3E5AB), // 14 lemon
+        Color(0xFFEAD9C2)  // 15 sand
+    )[index.coerceIn(0, 15)]
 }
 
 /** Display name for a paper swatch, matching [paperColor] indices. */
 fun paperName(kind: MomentKind, index: Int): String = when (kind) {
     MomentKind.GOOD -> listOf(
-        "Butter", "Peach", "Sage", "Mint", "Sky", "Rose", "Lavender", "Cream"
+        "Butter", "Peach", "Sage", "Mint", "Sky", "Rose", "Lavender", "Cream",
+        "Coral", "Lemon", "Pistachio", "Aqua", "Periwinkle", "Blush", "Lilac", "Sand"
     )
     MomentKind.TOUGH -> listOf(
-        "Lavender", "Sky", "Rose", "Mint", "Peach", "Butter", "Sage", "Cream"
+        "Lavender", "Sky", "Rose", "Mint", "Peach", "Butter", "Sage", "Cream",
+        "Lilac", "Periwinkle", "Aqua", "Blush", "Coral", "Pistachio", "Lemon", "Sand"
     )
-}[index.coerceIn(0, 7)]
+}[index.coerceIn(0, 15)]
+
+/**
+ * Ink on paper is ALWAYS dark, in every theme and at every hour.
+ * Paper slips are light pastel in day and night rooms alike, so
+ * theme ink (cream at night) must never be used on them — that made
+ * typed text invisible on butter paper after dark (v4.0.4 bug).
+ */
+val PaperInk = Color(0xFF3B2A20)
+val PaperInkMuted = Color(0xFF7A5C44)
+
+/** Ink colours offered in the composer; all dark enough for pastel paper. */
+fun inkColor(index: Int): Color = listOf(
+    Color(0xFF3B2A20), // 0 chocolate
+    Color(0xFF1A1A2E), // 1 ink black
+    Color(0xFF4A2545), // 2 deep plum
+    Color(0xFF1E4634), // 3 forest
+    Color(0xFF1B3A5C), // 4 navy
+    Color(0xFF6E1423), // 5 burgundy
+    Color(0xFF0F4C4C), // 6 teal
+    Color(0xFF8A3B12)  // 7 rust
+)[index.coerceIn(0, 7)]
+
+fun inkName(index: Int): String = listOf(
+    "Chocolate", "Ink", "Plum", "Forest", "Navy", "Burgundy", "Teal", "Rust"
+)[index.coerceIn(0, 7)]
+
+/** Font styles offered in the composer, by index. */
+fun noteFontStyle(index: Int): TextStyle = when (index.coerceIn(0, 4)) {
+    1 -> TextStyle(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 21.sp, lineHeight = 30.sp
+    )
+    2 -> TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 20.sp, lineHeight = 29.sp
+    )
+    3 -> TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Normal,
+        fontSize = 19.sp, lineHeight = 28.sp
+    )
+    4 -> TextStyle(
+        fontFamily = FontFamily.Serif,
+        fontStyle = FontStyle.Italic,
+        fontWeight = FontWeight.Normal,
+        fontSize = 22.sp, lineHeight = 31.sp
+    )
+    else -> HandwrittenStyle
+}
+
+fun fontName(index: Int): String = listOf(
+    "Handwritten", "Classic", "Clean", "Typewriter", "Italic"
+)[index.coerceIn(0, 4)]
 
 val SerifDisplay = TextStyle(
     fontFamily = FontFamily.Serif,

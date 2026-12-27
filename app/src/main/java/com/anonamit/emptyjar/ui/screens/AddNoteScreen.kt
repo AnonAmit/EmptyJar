@@ -49,12 +49,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anonamit.emptyjar.domain.MomentKind
+import com.anonamit.emptyjar.domain.FONT_CHOICES
+import com.anonamit.emptyjar.domain.INK_CHOICES
 import com.anonamit.emptyjar.domain.PAPER_CHOICES
 import com.anonamit.emptyjar.domain.encodeMoment
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
 import com.anonamit.emptyjar.ui.glass.GlassMotion
-import com.anonamit.emptyjar.ui.moment.HandwrittenStyle
+import com.anonamit.emptyjar.ui.moment.PaperInk
+import com.anonamit.emptyjar.ui.moment.PaperInkMuted
+import com.anonamit.emptyjar.ui.moment.fontName
+import com.anonamit.emptyjar.ui.moment.inkColor
+import com.anonamit.emptyjar.ui.moment.inkName
+import com.anonamit.emptyjar.ui.moment.noteFontStyle
 import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.PillButton
 import com.anonamit.emptyjar.ui.moment.SerifDisplay
@@ -87,6 +94,8 @@ fun AddNoteScreen(
     var text by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(MomentKind.GOOD) }
     var paper by remember { mutableIntStateOf(0) }
+    var font by remember { mutableIntStateOf(0) }
+    var ink by remember { mutableIntStateOf(0) }
     var folding by remember { mutableStateOf(false) }
     val foldProgress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -215,7 +224,7 @@ fun AddNoteScreen(
                                 "A tough moment"
                             },
                             style = TinyCaps,
-                            color = LocalUiPalette.current.secondary,
+                            color = PaperInkMuted,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
@@ -224,7 +233,7 @@ fun AddNoteScreen(
                             color = if (text.length >= MAX_CHARS) {
                                 Color(0xFFB03A2E)
                             } else {
-                                LocalUiPalette.current.muted
+                                PaperInkMuted
                             }
                         )
                     }
@@ -232,12 +241,12 @@ fun AddNoteScreen(
                     BasicTextField(
                         value = text,
                         onValueChange = { text = it.take(MAX_CHARS) },
-                        textStyle = HandwrittenStyle.copy(
-                            color = LocalUiPalette.current.ink,
+                        textStyle = noteFontStyle(font).copy(
+                            color = inkColor(ink),
                             fontSize = 23.sp,
                             lineHeight = 33.sp
                         ),
-                        cursorBrush = SolidColor(LocalUiPalette.current.ink),
+                        cursorBrush = SolidColor(inkColor(ink)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 190.dp),
@@ -251,11 +260,11 @@ fun AddNoteScreen(
                                             "What felt heavy today? Fold it in, " +
                                                 "you don't have to carry it…"
                                         },
-                                        style = HandwrittenStyle.copy(
+                                        style = noteFontStyle(font).copy(
                                             fontSize = 23.sp,
                                             lineHeight = 33.sp
                                         ),
-                                        color = LocalUiPalette.current.secondary.copy(alpha = 0.55f)
+                                        color = PaperInkMuted.copy(alpha = 0.65f)
                                     )
                                 }
                                 inner()
@@ -314,7 +323,119 @@ fun AddNoteScreen(
                                 modifier = Modifier
                                     .size(11.dp)
                                     .clip(CircleShape)
-                                    .background(LocalUiPalette.current.ink)
+                                    .background(PaperInk)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
+            }
+
+
+            Spacer(Modifier.height(20.dp))
+
+            // Font style choices.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "STYLE",
+                    style = TinyCaps,
+                    color = LocalUiPalette.current.muted
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    fontName(font),
+                    style = SerifHeading.copy(fontSize = 14.sp),
+                    color = LocalUiPalette.current.secondary
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(FONT_CHOICES) { index ->
+                    val selected = font == index
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (selected) LocalUiPalette.current.ink
+                                else LocalUiPalette.current.surface.copy(alpha = 0.85f)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = LocalUiPalette.current.hairline,
+                                shape = RoundedCornerShape(999.dp)
+                            )
+                            .clickable(role = Role.Button) { font = index }
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            fontName(index),
+                            style = noteFontStyle(index).copy(fontSize = 16.sp),
+                            color = if (selected) {
+                                LocalUiPalette.current.surface
+                            } else {
+                                LocalUiPalette.current.ink
+                            }
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Ink colour choices.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "INK",
+                    style = TinyCaps,
+                    color = LocalUiPalette.current.muted
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    inkName(ink),
+                    style = SerifHeading.copy(fontSize = 14.sp),
+                    color = LocalUiPalette.current.secondary
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(INK_CHOICES) { index ->
+                    val selected = ink == index
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .shadow(if (selected) 7.dp else 2.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(inkColor(index))
+                            .border(
+                                width = if (selected) 3.dp else 1.dp,
+                                color = if (selected) {
+                                    LocalUiPalette.current.ink
+                                } else {
+                                    LocalUiPalette.current.hairline
+                                },
+                                shape = CircleShape
+                            )
+                            .clickable(role = Role.Button) { ink = index },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (selected) {
+                            Text(
+                                "Aa",
+                                style = SerifHeading.copy(fontSize = 13.sp),
+                                color = Color.White
                             )
                         }
                     }
@@ -331,7 +452,7 @@ fun AddNoteScreen(
                 onClick = {
                     if (text.isBlank() || folding) return@PillButton
                     folding = true
-                    viewModel.addNote(text.trim(), encodeMoment(kind, paper))
+                    viewModel.addNote(text.trim(), encodeMoment(kind, paper, font, ink))
                     viewModel.onMemorySaved()
                     scope.launch {
                         if (reducedMotion) {

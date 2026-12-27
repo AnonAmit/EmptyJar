@@ -60,7 +60,11 @@ import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.domain.paperIndex
 import com.anonamit.emptyjar.ui.JarViewModel
 import com.anonamit.emptyjar.ui.glass.AmbientBackground
-import com.anonamit.emptyjar.ui.moment.HandwrittenStyle
+import com.anonamit.emptyjar.domain.fontIndex
+import com.anonamit.emptyjar.domain.inkIndex
+import com.anonamit.emptyjar.ui.moment.PaperInkMuted
+import com.anonamit.emptyjar.ui.moment.inkColor
+import com.anonamit.emptyjar.ui.moment.noteFontStyle
 import com.anonamit.emptyjar.ui.moment.LocalUiPalette
 import com.anonamit.emptyjar.ui.moment.SerifDisplay
 import com.anonamit.emptyjar.ui.moment.SerifHeading
@@ -389,14 +393,14 @@ private fun LedgerCard(
                     Icon(
                         Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = LocalUiPalette.current.secondary,
+                        tint = PaperInkMuted,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         "SEALED",
                         style = TinyCaps,
-                        color = LocalUiPalette.current.secondary
+                        color = PaperInkMuted
                     )
                 } else {
                     Box(
@@ -409,21 +413,22 @@ private fun LedgerCard(
                     Text(
                         kind.label.uppercase(),
                         style = TinyCaps,
-                        color = LocalUiPalette.current.secondary
+                        color = PaperInkMuted
                     )
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "${formatMomentTime(note.createdAt)} · ${dayPartLabel(note.createdAt)}",
                     style = SerifHeading.copy(fontSize = 12.sp),
-                    color = LocalUiPalette.current.muted
+                    color = PaperInkMuted
                 )
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 if (sealed) "Folded away until break day." else note.text,
-                style = HandwrittenStyle.copy(fontSize = 20.sp, lineHeight = 27.sp),
-                color = LocalUiPalette.current.ink,
+                style = noteFontStyle(note.fontIndex)
+                    .copy(fontSize = 20.sp, lineHeight = 27.sp),
+                color = inkColor(note.inkIndex),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )

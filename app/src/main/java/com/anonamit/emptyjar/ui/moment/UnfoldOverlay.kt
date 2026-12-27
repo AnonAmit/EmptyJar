@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anonamit.emptyjar.data.Note
+import com.anonamit.emptyjar.domain.fontIndex
+import com.anonamit.emptyjar.domain.inkIndex
 import com.anonamit.emptyjar.domain.momentKind
 import com.anonamit.emptyjar.domain.paperIndex
 
@@ -153,13 +155,14 @@ fun UnfoldOverlay(
                                     "${formatMomentTime(note.createdAt)} · " +
                                     dayPartLabel(note.createdAt),
                                 style = SerifHeading.copy(fontSize = 15.sp),
-                                color = LocalUiPalette.current.secondary
+                                color = PaperInkMuted
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(
                                 note.text,
-                                style = HandwrittenStyle.copy(fontSize = 24.sp, lineHeight = 34.sp),
-                                color = LocalUiPalette.current.ink
+                                style = noteFontStyle(note.fontIndex)
+                                    .copy(fontSize = 24.sp, lineHeight = 34.sp),
+                                color = inkColor(note.inkIndex)
                             )
                         }
                     }

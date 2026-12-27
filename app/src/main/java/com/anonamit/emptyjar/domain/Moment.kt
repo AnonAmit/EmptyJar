@@ -16,17 +16,34 @@ enum class MomentKind(val label: String) {
     TOUGH("Tough")
 }
 
-const val PAPER_CHOICES = 8
+const val PAPER_CHOICES = 16
+const val FONT_CHOICES = 5
+const val INK_CHOICES = 8
 
-fun encodeMoment(kind: MomentKind, paperIndex: Int): String =
-    "${kind.name.lowercase()}:${paperIndex.coerceIn(0, PAPER_CHOICES - 1)}"
+/**
+ * Encodes kind + paper + font style + ink colour:
+ * "good:paper:font:ink". Older two-part values ("good:0") still
+ * decode, with font/ink defaulting to 0.
+ */
+fun encodeMoment(
+    kind: MomentKind,
+    paperIndex: Int,
+    fontIndex: Int = 0,
+    inkIndex: Int = 0
+): String = "${kind.name.lowercase()}:" +
+    "${paperIndex.coerceIn(0, PAPER_CHOICES - 1)}:" +
+    "${fontIndex.coerceIn(0, FONT_CHOICES - 1)}:" +
+    "${inkIndex.coerceIn(0, INK_CHOICES - 1)}"
+
+private fun Note.encodedPart(index: Int): Int? =
+    mood?.substringAfter(':', "")?.split(':')?.getOrNull(index)?.toIntOrNull()
 
 val Note.momentKind: MomentKind
     get() = if (mood?.startsWith("tough") == true) MomentKind.TOUGH else MomentKind.GOOD
 
 val Note.paperIndex: Int
     get() {
-        val encoded = mood?.substringAfter(':', "")?.toIntOrNull()
+        val encoded = encodedPart(0)
         if (encoded != null) return encoded.coerceIn(0, PAPER_CHOICES - 1)
         // Legacy slip: derive a stable paper from its identity.
         // Kept at the original three so pre-v4 slips keep their colour.
@@ -40,3 +57,11 @@ fun isEncodedMoment(mood: String?): Boolean =
 /** Human label for exports: "Good", "Tough", or the legacy emoji. */
 fun momentLabel(note: Note): String =
     if (isEncodedMoment(note.mood)) note.momentKind.label else note.mood.orEmpty()
+
+/** Font style index chosen in the composer (0 = handwritten). */
+val Note.fontIndex: Int
+    get() = (encodedPart(1) ?: 0).coerceIn(0, FONT_CHOICES - 1)
+
+/** Ink colour index chosen in the composer (0 = chocolate). */
+val Note.inkIndex: Int
+    get() = (encodedPart(2) ?: 0).coerceIn(0, INK_CHOICES - 1)
